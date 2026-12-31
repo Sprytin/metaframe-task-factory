@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A stand-in for `claude -p --output-format stream-json`: replays a short session (one tool call, then the final reply,
 // which the runner posts as the step's comment); FAKE_MOVE ends the reply with the line that picks the next step.
-import { existsSync, readFileSync, appendFileSync, mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, appendFileSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { createInterface } from 'node:readline'
 import { join } from 'node:path'
@@ -14,10 +14,14 @@ const own = process.env.FAKE_SIGN && join(process.env.FAKE_SIGN, 'claude-code')
 if (own && process.argv[2] === '--version') { console.log('2.1.355 (Claude Code)'); process.exit(0) }
 if (own && process.argv[2] === 'auth') {
   if (process.argv[3] === 'login') { writeFileSync(own, 'in'); console.log('Login successful.'); process.exit(0) }
-  const there = existsSync(own); console.log(JSON.stringify(there ? { loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'max' } : { loggedIn: false, authMethod: 'none' })); process.exit(there ? 0 : 1)
+  // «dead»: a login left by an old install, which /usage makes the CLI throw away; «empty»: one it keeps, with nothing in it
+  const there = existsSync(own), left = there && /dead|empty/.test(readFileSync(own, 'utf8')); console.log(JSON.stringify(left ? { loggedIn: true, authMethod: 'claude.ai', email: null, subscriptionType: null } : there ? { loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'max' } : { loggedIn: false, authMethod: 'none' })); process.exit(there ? 0 : 1)
 }
 // `claude -p /usage`, as 2.1.355 prints it
 if (process.argv[2] === '-p' && process.argv[3] === '/usage') {
+  const is = own && existsSync(own) ? readFileSync(own, 'utf8') : ''
+  if (is === 'dead') rmSync(own)
+  if (/dead|empty|offline/.test(is)) { console.log(JSON.stringify({ type: 'result', is_error: false, result: 'You are currently using your subscription to power your Claude Code usage', total_cost_usd: 0, num_turns: 0 })); process.exit(0) }
   const result = 'You are currently using your subscription to power your Claude Code usage\n\nCurrent session: 12% used · resets 11:59pm (UTC)\nCurrent week (all models): 48% used · day 5 of 7 · resets Jan 2, 2027, 4pm (Asia/Jakarta)\n'
   console.log(JSON.stringify({ type: 'result', is_error: false, result, total_cost_usd: 0, num_turns: 0 })); process.exit(0)
 }

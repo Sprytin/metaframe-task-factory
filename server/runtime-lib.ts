@@ -4,7 +4,7 @@
  */
 import { execFile } from 'node:child_process'
 import { copyFileSync, existsSync, realpathSync, rmSync } from 'node:fs'
-import { arch, cpus, hostname, platform, release } from 'node:os'
+import { arch, cpus, hostname, platform, release, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 export type EngineId = 'claude-code' | 'codex' | 'antigravity'
@@ -109,11 +109,29 @@ export async function dropCopy(c: Copy): Promise<string | undefined> {
   } catch (e) { const why = (e as Error).message; return /modified or untracked/.test(why) ? 'there are unsaved files' : why }
 }
 
-const said = (cmd: string, args: string[], home?: string) => new Promise<{ ok: boolean; out: string }>(r => { execFile(cmd, args, { timeout: 20_000, env: home ? { ...process.env, HOME: home } : process.env }, (e, out, err) => r({ ok: !e, out: `${out}\n${err}`.trim() })).stdin?.end() })
+const said = (cmd: string, args: string[], home?: string, cwd?: string, timeout = 20_000) => new Promise<{ ok: boolean; out: string }>(r => { execFile(cmd, args, { timeout, cwd, env: home ? { ...process.env, HOME: home } : process.env }, (e, out, err) => r({ ok: !e, out: `${out}\n${err}`.trim() })).stdin?.end() })
 const BIN: Record<EngineId, () => string> = { 'claude-code': () => process.env.SDLC_CLAUDE_BIN || 'claude', codex: () => process.env.SDLC_CODEX_BIN || 'codex', antigravity: () => process.env.SDLC_AGY_BIN || 'agy' }
 export const binOf = (e: EngineId) => BIN[e]()
 export const isAdmin = () => process.getuid?.() === 0
 export const gitBy = (): GitBy => platform() === 'darwin' ? 'xcode' : (['apt-get', 'dnf', 'apk', 'zypper', 'pacman'] as const).find(x => ['/usr/bin', '/sbin', '/bin'].some(d => existsSync(join(d, x))))?.replace('-get', '') as GitBy ?? 'other'
+const signedIn = (s: { ok: boolean; out: string }) => s.ok && !/"loggedIn":\s*false|not logged in/i.test(s.out)
+const PROVEN_MS = 10 * 60_000, DOUBT_MS = 10_000
+let proof: { of: string; at: number; ok: boolean } | undefined
+/**
+ * `claude auth status` only looks whether a login is stored. One left by an old install (a Mac's keychain outlives the program) reads as signed in
+ * while Claude itself asks to sign in. `-p /usage`, answered without a model, makes Claude use the login: a dead one it throws away, so the second
+ * status tells the truth; one it keeps with neither limits nor an account is dead too. With no network a login with an account stays believed.
+ */
+async function claudeLogin(status: { ok: boolean; out: string }): Promise<boolean> {
+  if (!signedIn(status)) return false
+  if (!/"authMethod":\s*"claude\.ai"/.test(status.out)) return true
+  if (proof?.of === status.out && Date.now() - proof.at < (proof.ok ? PROVEN_MS : DOUBT_MS)) return proof.ok
+  const usage = await said(binOf('claude-code'), ['-p', '/usage', '--output-format', 'json', '--no-session-persistence'], undefined, tmpdir(), 8_000)
+  let ok = /Current (?:session|week)/.test(usage.out)
+  if (!ok) { const again = await said(binOf('claude-code'), ['auth', 'status']); ok = signedIn(again) && !/"email":\s*null/.test(again.out) }
+  proof = { of: status.out, at: Date.now(), ok }
+  return ok
+}
 /** This machine: its name, system, engines with their versions and whether each is signed in (the answer itself, with the account in it, goes nowhere). */
 export async function machine(agyHome?: string): Promise<Machine> {
   const engines = await Promise.all((Object.keys(BIN) as EngineId[]).map(async engine => {
@@ -124,7 +142,8 @@ export async function machine(agyHome?: string): Promise<Machine> {
     if (engine === 'claude-code' && version.localeCompare('2.1.79', 'en', { numeric: true }) < 0) return undefined
     const s = await said(binOf(engine), engine === 'antigravity' ? ['login', '--status'] : engine === 'codex' ? ['login', 'status'] : ['auth', 'status'], home)
     const plan = engine === 'codex' ? /using (?:an )?(ChatGPT|API)/.exec(s.out)?.[1] : /"subscriptionType":\s*"([a-z]+)"/.exec(s.out)?.[1] ?? (/"authMethod":\s*"api/.test(s.out) ? 'API' : undefined)
-    return { engine, version, login: s.ok && !/"loggedIn":\s*false|not logged in/i.test(s.out), ...(plan ? { plan: plan[0].toUpperCase() + plan.slice(1) } : {}) }
+    const login = engine === 'claude-code' ? await claudeLogin(s) : signedIn(s)
+    return { engine, version, login, ...(login && plan ? { plan: plan[0].toUpperCase() + plan.slice(1) } : {}) }
   }))
   const git = await (platform() === 'darwin' ? said('xcode-select', ['-p']) : said('git', ['--version']))   // a Mac's git with no tools behind it opens a window
   return { ...(git.ok ? {} : { noGit: gitBy() }), ...(isAdmin() ? { admin: true } : {}), host: hostname().slice(0, 80), os: `${{ darwin: 'macOS', linux: 'Linux', win32: 'Windows' }[platform() as string] ?? platform()} ${release().split(/[-+]/)[0]}, ${arch()}`, engines: engines.filter(e => !!e), ...(existsSync('/.dockerenv') || existsSync('/run/.containerenv') ? { box: true } : {}) }

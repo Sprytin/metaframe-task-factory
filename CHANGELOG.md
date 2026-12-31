@@ -10,5 +10,3 @@ The first open version, a beta: things may break and change.
 - What is left of each subscription and what each task cost.
 - Installs with one command on Linux, macOS and Windows with WSL, or with Docker.
 - English, Russian and a draft of Chinese.
-
-Known: on a Mac, a Claude Code that is installed but not signed in may be shown as ready to work. Sign in first: `claude auth login`.

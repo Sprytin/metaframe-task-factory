@@ -42,6 +42,7 @@ before(async () => {
   // the other machine's claude: waits while the hold is there, commits, edits, deletes, and leaves a picture for its report
   writeFileSync(join(dir, 'engine'), `#!/bin/sh
 case $1 in --version) echo '9.9.9 (Claude Code)'; exit;; auth) exec node ${fake('fake-claude.mjs')} "$@";; esac
+[ "$2" != /usage ] || exec node ${fake('fake-claude.mjs')} "$@"
 while [ -e "$FAKE_HOLD" ]; do sleep .05; done
 case "$*" in *--no-session-persistence*) exec node ${fake('fake-claude.mjs')} "$@";; esac
 [ -z "$FAKE_PLAIN" ] || exec node ${fake('fake-claude.mjs')} "$@"

@@ -141,7 +141,7 @@ async function walk(browser: Browser, { name, url, repo, say, real, landed, sign
     say(`the agents are done with task ${task.key}`)
     await again()
     await page.reload()
-    await page.getByText(task.title).first().waitFor()
+    await page.getByText(task.title).filter({ visible: true }).first().waitFor()
     assert.equal((await tables()).tasks[0]?.id, task.id)
     await shot('after-restart')
     say('restarted, everything is there')

@@ -46,6 +46,15 @@ test('the limits as `claude -p /usage` prints them (2.1.355)', () => {
   assert.deepEqual(parseClaudeText('Your subscription is fine.', now), {}, 'what it does not say is not made up')
 })
 
+test('a stored login that Claude itself refuses is not a sign-in', async () => {
+  const { machine } = await import('../runtime-lib.ts'), own = join(sign, 'claude-code')
+  const login = async () => (await machine()).engines.find(e => e.engine === 'claude-code')?.login
+  try {
+    for (const [is, expected] of [['dead', false], ['empty', false], ['offline', true], ['in', true]] as const) { fs.writeFileSync(own, is); assert.equal(await login(), expected, is) }
+  } finally { fs.rmSync(own, { force: true }) }
+  assert.equal(await login(), false)
+})
+
 test('signed out, a terminal opened, signed in: the program becomes a subscription the agents work on, and no login file is opened', async () => {
   const port = await freePort(), app = createApp({ dataDir: join(root, 'app'), port, host: '127.0.0.1', maxRuns: 2, openSignup: true, log: () => {} })
   await app.listen()
