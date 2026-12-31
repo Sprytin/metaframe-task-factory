@@ -13,7 +13,7 @@ import { defaultSubEmoji, emojiIcon } from './emoji'
 import { byOrder } from './reorder'
 import { PROVIDERS, db, hasSignIn, type Agent, type Pool, type Subscription } from './db'
 import { api } from './sync'
-import { useMe } from './account'
+import { useMe } from './me'
 import { onPlaces } from './places'
 import { agentsOn, slotsOf } from './queue'
 

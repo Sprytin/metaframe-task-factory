@@ -2,7 +2,7 @@ import { tr, rec } from './i18n.ts'
 import { addBusinessCycle, createOrg, createProject, db, seedSecrets, uid, withHierarchy, type Flow, type Task } from './db'
 import { nextKey } from './keys'
 import { orderedSteps } from './steps'
-import { myId } from './account'
+import { myId } from './me'
 export { orderedSteps }
 
 // i18n:off the demo organization: its sample tasks

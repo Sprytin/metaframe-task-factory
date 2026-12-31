@@ -1,7 +1,7 @@
 import { tr } from './i18n'
 import { useRef, useState } from 'react'
 import { LogOut } from 'lucide-react'
-import { changeEmail, changePassword, saveProfile, signOut, useMe } from './account'
+import { changeEmail, changePassword, saveProfile, signOut, useMe } from './me'
 import { useKeeper } from './Legal'
 import { Avatar, shrink } from './identity'
 import { Release } from './Release'

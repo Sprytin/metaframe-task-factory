@@ -8,7 +8,7 @@ import { AccountDialog, Connected, SignIn, dropSignIn } from './SignIn'
 import { fallbackModels } from './models'
 import { defaultSubEmoji, emojiIcon } from './emoji'
 import { Command, Tile, btnPlain, btnPrimary, input } from './ui'
-import { useMe } from './account'
+import { useMe } from './me'
 import { ENGINES } from './runtime'
 import { api } from './sync'
 

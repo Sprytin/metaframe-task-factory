@@ -308,7 +308,7 @@ function patched<T extends object>(doc: T, op: Op): T {
   return out as T
 }
 
-/** The feed says «read your account again» (an invitation, a role, a membership); src/account.ts listens. */
+/** The feed says «read your account again» (an invitation, a role, a membership); src/me.ts listens. */
 export const ACCOUNT_EVENT = 'sdlc:account'
 
 let source: EventSource | null = null

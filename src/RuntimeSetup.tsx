@@ -9,7 +9,7 @@ import { ago } from './taskui'
 import { Face, type usePeople } from './who'
 import { RowMenu, SettingsGroup, SettingsRow, btnPrimary, btnSecondary } from './ui'
 import { api } from './sync'
-import { useMe } from './account'
+import { useMe } from './me'
 
 type Target = Pick<Runtime, 'id' | 'orgId' | 'name' | 'engines' | 'online' | 'admin' | 'noGit' | 'box'> & { host?: string }
 type Engine = Runtime['engines'][number]['engine']

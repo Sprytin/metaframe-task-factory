@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fixText, PROMPT_FIXES } from '../prompt-fixes.ts'
 import { askFiles, onePicture, stepEnd, takeAsks, takeRoute } from '../../src/cycle.ts'
-import { answersText, aroundOf, questionOf } from '../../src/question.ts'
+import { answersText, aroundOf, questionOf } from '../../src/question-text.ts'
 import { templateSkills, templateTeam } from '../../src/templates.ts'
 
 const OLD_RULES = 'Ты тестер.\nПравила работы в цикле:\n- Начни с task_get: прочитай описание, обсуждение и список шагов. Не угадывай то, что там написано.\n' +

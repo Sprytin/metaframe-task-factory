@@ -5,7 +5,7 @@ import { checksOf, leafProgress } from './tasks'
 import { RunButton } from './RunButton'
 import { Face, nameOf, useMyId } from './who'
 import { isPerson, type Person } from './people'
-import { atWork } from './receipt'
+import { atWork } from './receipt-state'
 import { queueWait, PriorityIcon, Spent, taskId, workedBy, type pullRequest, type threadOf } from './taskui'
 
 /** What the marks of a task are drawn from; `code` is which code it is about, when the board has several. */

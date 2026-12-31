@@ -1,5 +1,5 @@
 import { passed, type Spent, type Whose } from '../src/stepTime.ts'
-import { atWork } from '../src/receipt.ts'
+import { atWork } from '../src/receipt-state.ts'
 import { asksStep } from '../src/steps.ts'
 import { rec } from './lang.ts'
 import type { Doc, Store } from './store.ts'

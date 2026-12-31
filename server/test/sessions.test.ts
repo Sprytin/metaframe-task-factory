@@ -19,7 +19,7 @@ import { fixCosts, fixStopped, fixCodexPrices, fixLevels, markExcused, wholeMana
 import { ownShare } from '../engines.ts'
 import { freePort } from './port.ts'
 import { isFailure, outcome, sessionsOf } from '../../src/sessions.ts'
-import { receiptsOf } from '../../src/receipt.ts'
+import { receiptsOf } from '../../src/receipt-state.ts'
 import { COLD, takePick, unsaid } from '../../src/cycle.ts'
 import { levelOf, levelsOf } from '../../src/models.ts'
 import { isJudge, ledBy } from '../../src/people.ts'

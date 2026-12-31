@@ -22,7 +22,7 @@ import { AgentsAtOnce } from './AgentsAtOnce'
 import { Face, nameOf, useMyId, usePeople } from './who'
 import { isPerson, stepPerson, type Person } from './people'
 import { PRIORITY_RANK } from './queue'
-import { atWork } from './receipt'
+import { atWork } from './receipt-state'
 import { ago, KIND, PriorityIcon, StateGlyph, TypeIcon, fmtMin, fmtPrice, withWeek, kindOf, liveActivity, pullRequest, taskId, threadOf, workStats, workedBy, standing, waitingFor, queueWait } from './taskui'
 
 type Sort = 'manual' | 'priority' | 'updated' | 'created' | 'cost'

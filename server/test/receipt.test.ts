@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createApp } from '../app.ts'
 import { freePort } from './port.ts'
-import { doingNow, receiptsOf } from '../../src/receipt.ts'
+import { doingNow, receiptsOf } from '../../src/receipt-state.ts'
 import { isPerson } from '../../src/people.ts'
 
 // what a person sees under a message of theirs, read from the server's real records

@@ -6,7 +6,7 @@ import test from 'node:test'
 // The layers, checked: what may import what.
 const root = resolve(import.meta.dirname, '../..')
 /** Rules both sides follow: the only files of src/ the server may take. They know no React, Dexie, DOM or Node, and take only one another. */
-const SHARED = new Set(['cron', 'cycle', 'draft', 'fields', 'flow-merge', 'i18n', 'keys', 'models', 'new-project', 'people', 'queue', 'receipt', 'sessions',
+const SHARED = new Set(['cron', 'cycle', 'draft', 'fields', 'flow-merge', 'i18n', 'keys', 'models', 'new-project', 'people', 'queue', 'receipt-state', 'sessions',
   'start-at', 'start', 'stepTime', 'steps', 'templates', 'theirs', 'thread', 'told'].map(f => `src/${f}.ts`))
 /** Cycles that are there today, The list only gets shorter. */
 const KNOWN_CYCLES = ['src/Login.tsx src/Orgs.tsx']
@@ -73,4 +73,13 @@ test('nothing is exported that nobody names', () => {
   for (const s of text.values()) for (const w of s.match(/[\w$]+/g) ?? []) words.set(w, (words.get(w) ?? 0) + 1)
   const dead = files.filter(f => !f.startsWith(GLASS)).flatMap(f => [...text.get(f)!.matchAll(/^export\s+(?:async\s+)?(?:const|let|function\*?|class|type|interface)\s+([\w$]+)/gm)].filter(m => words.get(m[1]) === 1).map(m => `${f} ${m[1]}`))
   assert.deepEqual(dead, [])
+})
+
+test('no two files are told apart only by the case of their names: a Mac takes ./receipt for Receipt.tsx', () => {
+  const seen = new Map<string, string>()
+  for (const f of files) {
+    const name = f.replace(/\.\w+$/, '').toLowerCase()
+    assert.equal(seen.get(name), undefined, `${f} and ${seen.get(name)}`)
+    seen.set(name, f)
+  }
 })
