@@ -1,0 +1,3 @@
+server/release.txt export-subst
+# what is only read does not go into a release
+docs export-ignore

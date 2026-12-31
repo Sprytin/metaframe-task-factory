@@ -1,0 +1,3 @@
+7780238992b64e7938f45a8273a42c84c7e68f1c
+# Local edits, marked "(lab)" in the code: engine.ts and controls/glass/runtime.ts light only the glass under the pointer
+#; everything else is verbatim.

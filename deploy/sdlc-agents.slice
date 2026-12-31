@@ -1,0 +1,8 @@
+[Unit]
+Description=Metaframe Task Factory agents: each run in a scope of its own, outside the server, so that it outlives a restart
+
+[Slice]
+# a runaway run cannot starve the host. A run takes about 1 GB, and how many work at once is at most one per GB of
+# MemoryHigh (server/main.ts)
+MemoryHigh=6G
+MemoryMax=7G

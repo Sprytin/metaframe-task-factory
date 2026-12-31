@@ -1,0 +1,65 @@
+{
+  "name": "metaframe-task-factory",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A board where AI agents do the tasks, and you decide what is ready.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sprytin/metaframe-task-factory.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "server": "node --watch-path=server server/main.ts",
+    "start": "node server/main.ts",
+    "test": "SDLC_LANG=ru SDLC_VOICE=off SDLC_SANDBOX=off SDLC_MODELS=off SDLC_USAGE=off SDLC_NEWS_MS=300 SDLC_SIGN_IN=1 SDLC_SERVER_LOGIN=1 SDLC_PASS_ENV=FAKE_ node --import ./server/lang.ts --test --test-concurrency=8 server/test/*.test.ts",
+    "typecheck": "tsc -b",
+    "check": "deploy/check.sh",
+    "e2e": "node e2e/run.ts",
+    "e2e:fresh": "node e2e/fresh.ts",
+    "e2e:accounts": "node e2e/accounts.ts",
+    "e2e:people": "node e2e/people.ts",
+    "e2e:pm": "node e2e/pm.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource/homemade-apple": "^5.3.1",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/react": "0.1.0-beta.13",
+    "@xyflow/react": "^13.0.3",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
+    "emojibase-data": "^18.0.0",
+    "gpt-tokenizer": "^4.1.2",
+    "intl-messageformat": "^13.1.0",
+    "lucide-react": "^1.89.0",
+    "marked": "^18.4.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sherpa-onnx-node": "^2.0.4",
+    "tailwindcss": "^4.3.5",
+    "undici": "^7.30.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "oxlint": "^1.94.0",
+    "playwright": "^1.65.2",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0"
+  }
+}

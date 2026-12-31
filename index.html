@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" class="dark" data-palette="glass">
+  <head>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&family=JetBrains+Mono:wght@400;500&family=Homemade+Apple&family=Gochi+Hand&display=swap" rel="stylesheet" />
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Metaframe Task Factory</title>
+    <style>
+      /* shown with the page, before the UI has come; src/boot.ts takes it away when the first screen is up */
+      #boot { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; pointer-events: none; overflow: hidden; transition: opacity .4s; }
+      #boot.out { opacity: 0; } #boot[hidden] { display: none; }
+      #boot .mark { position: relative; width: 96px; height: 96px; animation: boot-in .6s cubic-bezier(.2, .8, .2, 1) both; }
+      #boot svg { position: relative; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 6px rgb(124 108 255 / .7)); }
+      #boot svg g g { animation: boot-hop 1.1s infinite; }
+      #boot svg g g:nth-child(2) { animation-delay: .07s; }
+      #boot svg g g:nth-child(1) { animation-delay: .14s; }
+      /* the count of the tasks come in: one each .125 s, as they land */
+      @property --n { syntax: '<integer>'; inherits: false; initial-value: 0; }
+      #boot .n { position: absolute; left: 56%; top: 55%; transform: translate(-50%, -50%) rotate(-10deg); color: #fff; font: 38px/1 'Gochi Hand', cursive; counter-reset: n var(--n); animation: boot-count 125s linear 1.44s both, boot-show 0s 1.44s both; }
+      #boot .n::after { content: counter(n); }
+      #boot i { position: absolute; left: 50%; top: 50%; width: 132px; height: 78px; margin: -39px 0 0 -66px; border-radius: 16px; opacity: 0;
+        background: linear-gradient(#fff3, #fff3) 14px 16px / 60% 7px no-repeat, linear-gradient(#fff2, #fff2) 14px 32px / 40% 6px no-repeat,
+          linear-gradient(#9a88ff, #b44dff) 14px 56px / 18px 8px no-repeat, rgb(30 33 66 / .78);
+        box-shadow: inset 0 .5px 0 rgb(255 255 255 / .28), inset 0 0 0 .5px rgb(255 255 255 / .14), 0 18px 40px -16px #000a;
+        animation: boot-fly 1.5s cubic-bezier(.5, 0, .75, .6) infinite both; }
+      @keyframes boot-fly {
+        0% { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(.9); opacity: 0; } 15% { opacity: 1; }
+        55% { transform: translate(calc(var(--x) * .5 - var(--y) * .15), calc(var(--y) * .5 + var(--x) * .15)) rotate(calc(var(--r) / 2)) scale(.65); opacity: 1; }
+        96% { transform: translate(0, 0) scale(.1); opacity: .9; } 100% { transform: translate(0, 0) scale(.08); opacity: 0; } }
+      @keyframes boot-hop { 0% { transform: translateY(0); } 9% { transform: translateY(-2.6px); } 16% { transform: translateY(.9px); } 22% { transform: translateY(-.6px); } 34%, 100% { transform: translateY(0); } }
+      @keyframes boot-in { from { opacity: 0; transform: scale(.6); } }
+      @keyframes boot-count { from { --n: 1; } to { --n: 1000; } }
+      @keyframes boot-show { from { opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { #boot i, #boot .n { display: none; } #boot * { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="boot" role="progressbar" aria-label="Loading">
+      <i style="--x:55.0vmax;--y:0.0vmax;--r:-16deg;animation-delay:0.000s"></i>
+      <i style="--x:-40.6vmax;--y:29.7vmax;--r:4deg;animation-delay:0.125s"></i>
+      <i style="--x:4.8vmax;--y:-43.8vmax;--r:-12deg;animation-delay:0.250s"></i>
+      <i style="--x:33.5vmax;--y:34.9vmax;--r:8deg;animation-delay:0.375s"></i>
+      <i style="--x:-54.2vmax;--y:-7.7vmax;--r:-8deg;animation-delay:0.500s"></i>
+      <i style="--x:46.4vmax;--y:-23.6vmax;--r:12deg;animation-delay:0.625s"></i>
+      <i style="--x:-14.3vmax;--y:42.5vmax;--r:-4deg;animation-delay:0.750s"></i>
+      <i style="--x:-25.4vmax;--y:-39.0vmax;--r:16deg;animation-delay:0.875s"></i>
+      <i style="--x:51.7vmax;--y:15.1vmax;--r:0deg;animation-delay:1.000s"></i>
+      <i style="--x:-50.8vmax;--y:16.8vmax;--r:-16deg;animation-delay:1.125s"></i>
+      <i style="--x:23.3vmax;--y:-39.9vmax;--r:4deg;animation-delay:1.250s"></i>
+      <i style="--x:16.5vmax;--y:42.0vmax;--r:-12deg;animation-delay:1.375s"></i>
+      <div class="mark"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><defs><linearGradient id="boot-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9a88ff" /><stop offset="1" stop-color="#b44dff" /></linearGradient></defs>
+        <g transform="rotate(-10 16 16)"><g><rect x="9" y="9" width="18" height="18" rx="5" fill="url(#boot-g)" /></g><g><rect x="6" y="6" width="18" height="18" rx="5" stroke="url(#boot-g)" stroke-width="2" opacity=".95" /></g><g><rect x="3" y="3" width="18" height="18" rx="5" stroke="url(#boot-g)" stroke-width="2" opacity=".7" /></g></g></svg><span class="n"></span></div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

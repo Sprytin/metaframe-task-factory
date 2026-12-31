@@ -1,0 +1,5 @@
+[
+  { "code": "en", "name": "English", "match": ["en"] },
+  { "code": "ru", "name": "Русский", "match": ["ru"], "letters": "\\p{Script=Cyrillic}" },
+  { "code": "zh-Hans", "name": "简体中文", "match": ["zh"], "letters": "\\p{Script=Han}" }
+]

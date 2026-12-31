@@ -1,0 +1,25 @@
+[Unit]
+Description=Metaframe Task Factory server (API, UI and agent runner)
+Requires=sdlc-server.socket
+After=network.target sdlc-server.socket
+
+[Service]
+Type=simple
+# the live release (deploy/release.sh builds it); a plain checkout works too: point this at it after `npm ci && npm run build`
+WorkingDirectory=%h/.local/share/metaframe-sdlc-app/current
+# node, claude and codex: adjust PATH to where yours are
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env node server/main.ts
+Environment=SDLC_PORT=5182
+Environment=SDLC_HOST=127.0.0.1
+# agents run there, not inside this unit
+Environment=SDLC_AGENTS_SLICE=sdlc-agents.slice
+Restart=on-failure
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=15
+MemoryHigh=2G
+MemoryMax=3G
+
+[Install]
+WantedBy=default.target

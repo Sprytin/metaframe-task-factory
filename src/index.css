@@ -1,0 +1,786 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource/homemade-apple/latin-400.css";
+
+/*
+ * Design system (docs/design-system.md).
+ * One set of semantic tokens, two appearances. Components use Tailwind's zinc/violet/white names, which are
+ * remapped here: zinc = system grays (50 is the strongest label, 950 the window), violet = accent (system blue),
+ * white = "ink" (white on dark, black on light) for translucent fills and hairlines. Pure white text on the accent
+ * is written #fff so it never flips.
+ */
+@theme {
+  --animate-pulse: pulse 2s steps(10) infinite;   /* in steps like all that moves without end, see --hz */
+  /* Inter, self-hosted: one face with strong Cyrillic on every OS, instead of whatever the system has
+      */
+  --font-sans: "Inter Variable", "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+
+  /* macOS type ramp: body 13, callout 12, subheadline 11, title3 15, title2 17, title1 22 */
+  /* the ramp and the rem grid run ~6% under macOS points */
+  /* one scale for all text; Cyrillic floor 12 px; Inter's own tracking per size (rsms dynamic metrics),
+     zero at 12 px and tighter only as it grows */
+  --text-xs: 12px;   --text-xs--line-height: 16px;   --text-xs--letter-spacing: 0em;
+  --text-sm: 13px;   --text-sm--line-height: 20px;   --text-sm--letter-spacing: -0.003em;
+  --text-base: 14px; --text-base--line-height: 21px; --text-base--letter-spacing: -0.006em;
+  --text-lg: 16px;   --text-lg--line-height: 23px;   --text-lg--letter-spacing: -0.011em;
+  --text-xl: 21px;   --text-xl--line-height: 26px;   --text-xl--letter-spacing: -0.017em;
+
+  /* Keep the rem grid for layout. For nested corners use the exact difference in px. */
+  --spacing: 0.25rem;
+  --spacing-segment: 2px;
+  --spacing-group: calc(var(--radius-xl) - var(--radius-lg));
+  --spacing-menu: calc(var(--radius-xl) - var(--radius-md));
+  --spacing-card: calc(var(--radius-3xl) - var(--radius-xl));
+  --spacing-node: calc(var(--radius-3xl) - var(--radius-lg));
+  --spacing-dialog: 10vh;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-full: 9999px;
+
+  /* dark appearance values; light overrides below */
+  --color-white: #ffffff;
+  --color-zinc-50:  #ffffff;
+  --color-zinc-100: #f2f2f7;
+  --color-zinc-200: #e5e5ea;
+  --color-zinc-300: #c7c7cc;
+  --color-zinc-400: #aeaeb2;
+  --color-zinc-500: #98989d;   /* hints: 5.8:1 on the window, not 5.1 */
+  --color-zinc-600: #636366;
+  --color-zinc-700: #48484a;
+  --color-zinc-800: #38383a;
+  --color-zinc-900: #2a2a2c;
+  --color-zinc-950: #1e1e1e;
+
+  --color-violet-100: #d6eaff;
+  --color-violet-200: #a8d1ff;
+  --color-violet-300: #70b4ff;
+  --color-violet-400: #409cff;
+  --color-violet-500: #0a84ff;
+  --color-violet-600: #0a84ff;
+  --color-violet-700: #0071e3;
+
+  --color-emerald-300: #7ee2a0; --color-emerald-400: #30d158; --color-emerald-500: #30d158; --color-emerald-600: #28b04a;
+  --color-amber-300: #ffc56b;   --color-amber-400: #ff9f0a;   --color-amber-500: #ff9f0a;
+  --color-rose-300: #ff8a82;    --color-rose-400: #ff6961;    --color-rose-500: #ff453a;
+  --color-sky-200: #b3ecff;     --color-sky-300: #8ee0ff;     --color-sky-400: #64d2ff;  --color-sky-500: #40c8e0;
+}
+
+/* Creation sheets share the same frame, including the narrow-screen gutters. */
+.dialog-inset { @apply px-4 pt-dialog; }
+@media (width < 40rem) { .dialog-inset { @apply px-2 pt-3; } }
+
+/* surfaces that are not on the gray ramp */
+:root {
+  --card: #2c2c2e;        /* canvas cards, board cards */
+  --card-hover: #323234;
+  --pane: #252527;        /* inspector, task peek */
+  --sheet: #2a2a2c;       /* sheets and dialogs */
+  --control: #3a3a3c;     /* round mini buttons */
+  --seg: #636366;         /* selected segment */
+  --canvas: #1e1e1e;
+  --edge: #636366;
+  --material: rgb(40 40 42 / 0.72);
+  --shadow-pop: 0 12px 40px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+/* light appearance: Apple's default */
+html[data-theme="light"] {
+  color-scheme: light;
+  --color-white: #000000;
+  --color-zinc-50:  #000000;
+  --color-zinc-100: #1d1d1f;
+  --color-zinc-200: #2c2c2e;
+  --color-zinc-300: #3a3a3c;
+  /* greys that carry words: 4.5:1 on the tinted glass too, not only on white */
+  --color-zinc-400: #4c4c51;
+  --color-zinc-500: #5c5c61;
+  --color-zinc-600: #66666b;
+  --color-zinc-700: #c7c7cc;
+  --color-zinc-800: #d1d1d6;
+  --color-zinc-900: #ececf0;
+  --color-zinc-950: #ffffff;
+
+  --color-violet-100: #00337a;
+  --color-violet-200: #004199;
+  --color-violet-300: #0059c7;
+  --color-violet-400: #0066db;
+  --color-violet-500: #007aff;
+  --color-violet-600: #007aff;
+  --color-violet-700: #0062cc;
+
+  --color-emerald-300: #176b2d; --color-emerald-400: #28a745; --color-emerald-500: #34c759;
+  --color-amber-300: #884600;   --color-amber-400: #e68600;   --color-amber-500: #ff9500;
+  --color-rose-300: #c4281f;    --color-rose-400: #c4281f;    --color-rose-500: #ff3b30;
+  --color-sky-200: #005f80;     --color-sky-300: #0077a3;     --color-sky-400: #0a9fd8;   --color-sky-500: #30b0c7;
+
+  --card: #ffffff;
+  --card-hover: #fafafa;
+  --pane: #f7f7f8;
+  --sheet: #ffffff;
+  --control: #e5e5ea;
+  --seg: #ffffff;
+  --canvas: #f2f2f4;
+  --edge: #aeaeb2;
+  --material: rgb(246 246 248 / 0.82);
+  --shadow-pop: 0 12px 40px rgb(0 0 0 / 0.16);
+}
+
+html { font-size: 15px; }
+html, body, #root { height: 100%; overflow: hidden; }
+body {
+  @apply bg-zinc-950 text-zinc-300 antialiased;
+  font-size: 13px;
+  line-height: 20px;
+  font-feature-settings: "cv05", "calt";   /* l with a tail: Il1 apart */
+}
+.lucide { stroke-width: 1.75; }
+::selection { background: color-mix(in srgb, var(--color-violet-500) 35%, transparent); }
+[data-side="mine"] ::selection { background: rgb(255 255 255 / 0.4); }   /* the violet one vanishes on his own violet bubble */
+:focus-visible:not(input):not(textarea) { outline: 2px solid color-mix(in srgb, var(--color-violet-500) 80%, transparent); outline-offset: 1px; border-radius: var(--radius-md); }
+/* a row or a card pressed anywhere: `RowButton` (src/ui.tsx) is its button for the keyboard, the mouse goes through it */
+.row-button { position: absolute; inset: 0; pointer-events: none; }
+.row-button:focus-visible:focus-visible { border-radius: inherit; outline-offset: -2px; }
+.task-glass > .row-button:focus-visible:focus-visible { outline-offset: 1px; }
+input[type="time"] { color-scheme: inherit; }
+
+/* chrome material: sidebar, toolbar, popovers */
+.material { background: var(--material); backdrop-filter: blur(24px) saturate(1.8); }
+html[data-theme="light"] .shadow-2xl { box-shadow: var(--shadow-pop); }
+html[data-theme="light"] .bg-black\/40 { background: rgb(0 0 0 / 0.18); }
+
+/* motion that answers an action */
+/*
+ * Motion: a light spring for what opens (sheets, popovers, the
+ * segmented thumb), a press that gives under the finger, cards that rise a hair under the pointer. Transform and opacity
+ * only, nothing moves while idle; no scroll smoothing, no animated scrollbars (his earlier calls). Reduced motion turns it off.
+ */
+:root { --spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.067, 1.099 24.3%, 1.108 26%, 1.106, 1.092 30.1%, 1.044 35.4%, 1.015 39.1%, 0.996 42.5%, 0.989 46.4%, 0.993 54.4%, 1.001 64.6%, 1); }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.94) translateY(-6px); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.anim-pop { animation: pop-in 240ms var(--spring); transform-origin: top center; }
+.anim-fade { animation: fade-in 140ms ease-out; }
+/* the task sheet travels in from beyond the window's right edge */
+@keyframes sheet-in { from { transform: translateX(calc(100% + 24px)); } to { transform: none; } }
+.anim-sheet { animation: sheet-in 460ms cubic-bezier(.32,.72,0,1); }  /* iOS sheet curve: no overshoot, it would open a gap at the screen edge */
+@media (prefers-reduced-motion: reduce) { .anim-sheet { animation: fade-in 140ms ease-out; } }
+/* the way out (src/exit.ts): a copy of the closed sheet or popover plays it, quicker than the way in, and takes no clicks */
+.exiting, .exiting * { pointer-events: none !important; }
+.exit-sheet.anim-sheet, .exit-sheet .anim-sheet { animation: sheet-out 280ms cubic-bezier(.4,0,1,1) forwards; }
+.exit-pop.anim-pop, .exit-pop .anim-pop { animation: pop-out 150ms ease-in forwards; }
+.exit-pop:not(.anim-pop), .exit-sheet:not(.anim-sheet) { animation: fade-out 150ms ease-in forwards; }
+@keyframes sheet-out { to { transform: translateX(calc(100% + 24px)); } }
+@keyframes pop-out { to { opacity: 0; transform: scale(0.96) translateY(-4px); } }
+@keyframes fade-out { to { opacity: 0; } }
+
+.react-flow { --xy-background-color: var(--canvas); --xy-edge-stroke: var(--edge); --xy-edge-stroke-selected: var(--color-violet-500); --xy-handle-background-color: var(--card); --xy-handle-border-color: var(--edge); }
+.react-flow__controls { box-shadow: none; border: 0.5px solid color-mix(in srgb, var(--color-white) 12%, transparent); border-radius: var(--radius-lg); overflow: hidden; }
+.react-flow__controls-button { background: var(--card); border-bottom: 0.5px solid color-mix(in srgb, var(--color-white) 8%, transparent); fill: var(--color-zinc-400); }
+.react-flow__controls-button:hover { background: var(--card-hover); }
+.react-flow__handle { width: 9px; height: 9px; border-width: 1.5px; }
+.react-flow__attribution { display: none; }
+.react-flow__pane.selection { cursor: default; }
+html[data-theme="light"] .react-flow__node > div { box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.04); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .material { background: var(--pane); backdrop-filter: none; }
+}
+
+/* the product mark: a pen-written name in the accent gradient */
+.wordmark {
+  font-family: "Homemade Apple", cursive;
+  font-size: 21px; line-height: 1.6; letter-spacing: 0;
+  display: inline-block;   /* horizontal, no tilt */
+  padding: 0 4px 0 2px;
+  background: linear-gradient(100deg, var(--color-violet-400), var(--color-violet-600) 45%, #b44dff);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+html[data-theme="light"] .wordmark { background-image: linear-gradient(100deg, var(--color-violet-600), #8e2de2); }
+/* the mark while agents work: a soft glow, the back frames breathing */
+.logo-live { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--color-violet-500) 70%, transparent)); }
+.logo-live .logo-back { animation: logo-breathe 2.4s steps(12) infinite; }
+.logo-live g:nth-child(3) > .logo-back { animation-delay: .3s; }
+@keyframes logo-breathe { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .logo-live .logo-back { animation: none; } }
+
+/* rendered markdown of a task description */
+.md { font-size: 13px; line-height: 20px; color: var(--color-zinc-300); overflow-wrap: anywhere; }
+.md > * + * { margin-top: 8px; }
+.md h1, .md h2, .md h3 { color: var(--color-zinc-50); font-weight: 600; }
+.md h1 { font-size: 16px; line-height: 23px; } .md h2 { font-size: 14px; line-height: 21px; margin-top: 16px; } .md h3 { font-size: 13px; margin-top: 12px; }
+.md strong { color: var(--color-zinc-100); font-weight: 600; }
+.md ul, .md ol { padding-left: 20px; } .md ul { list-style: disc; } .md ol { list-style: decimal; }
+.md li + li { margin-top: 4px; } .md li::marker { color: var(--color-zinc-500); }
+.md li:has(> input[type=checkbox]) { list-style: none; margin-left: -20px; }
+.md input[type=checkbox] { margin-right: 6px; accent-color: var(--color-violet-500); vertical-align: -2px; }
+.md code { font-family: var(--font-mono); font-size: 12px; padding: 1px 4px; border-radius: var(--radius-sm); background: rgb(from var(--color-white) r g b / 0.08); color: var(--color-zinc-100); }
+.md pre { padding: 10px 12px; border-radius: var(--radius-lg); background: rgb(from var(--color-white) r g b / 0.05); overflow-x: auto; }
+.md pre code { padding: 0; background: none; }
+.md blockquote { border-left: 2px solid var(--color-violet-500); padding-left: 10px; color: var(--color-zinc-400); }
+.md a { color: var(--color-violet-400); text-decoration: underline; text-underline-offset: 2px; }
+/* a comment in the thread: markdown at the thread size */
+.md.md-msg { font-size: 14px; line-height: 20px; color: var(--color-zinc-200); }
+.md.md-msg > * + * { margin-top: 10px; }
+/* my message in the thread sits on violet, as in the chat with the manager */
+.md.md-mine, .md.md-mine strong, .md.md-mine h1, .md.md-mine h2, .md.md-mine h3, .md.md-mine a { color: #fff; }
+.md.md-mine code { background: rgb(from var(--color-black) r g b / 0.18); color: #fff; }
+.md.md-mine pre { background: rgb(from var(--color-black) r g b / 0.2); }
+.md.md-mine blockquote { border-color: color-mix(in srgb, #fff 50%, transparent); color: var(--color-violet-100); }
+.md.md-mine li::marker { color: var(--color-violet-200); }
+.md table { border-collapse: collapse; font-size: 12px; } .md th, .md td { border: 0.5px solid rgb(from var(--color-white) r g b / 0.12); padding: 4px 8px; text-align: left; }
+.md th { color: var(--color-zinc-100); font-weight: 600; }
+.md hr { border: 0; border-top: 0.5px solid rgb(from var(--color-white) r g b / 0.12); }
+
+/* menus and selectors are opaque: lines of the sheet under them must not show through
+   (a line cut across the type selector's top) */
+/* the one popup surface: every menu, picker and popover — radius 12 with rows of 6
+   inset 6, a hairline rim, one shadow; in «Стекло» a lit frosted glass. Tailwind ring/shadow classes on them are overridden here. */
+.popover { background: var(--sheet); border-radius: var(--radius-xl); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 12px 40px rgb(0 0 0 / 0.45); }
+html[data-theme="light"] .popover { box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.1), 0 12px 32px rgb(20 20 60 / 0.14); }
+
+
+/*
+ * «Стекло»: Liquid Glass on the navigation and control layer — sidebar, top bar, task panel,
+ * sheets, menus, segmented controls — over a calm gradient mesh. Content (cards, rows, the log) sits on denser frosted fills.
+ * Works in both appearances: the dark ramp is below, the light one reuses Apple's light ramp with glass surfaces.
+ */
+html[data-palette="glass"]:not([data-theme="light"]) {
+  --color-zinc-50: #ffffff; --color-zinc-100: #f4f5ff; --color-zinc-200: #e6e8fb; --color-zinc-300: #d0d4f3; --color-zinc-400: #b3b9e3;
+  --color-zinc-500: #a3a9d6; --color-zinc-600: #8c93c4; --color-zinc-700: #3f4470; --color-zinc-800: #2b2f58; --color-zinc-900: #1b1e3d; --color-zinc-950: #0b0c1e;
+  --color-violet-100: #ece8ff; --color-violet-200: #d0c8ff; --color-violet-300: #b3a6ff; --color-violet-400: #9a88ff; --color-violet-500: #7c6cff; --color-violet-600: #6552f0; --color-violet-700: #6552f0;
+  --color-sky-300: #8be4ff; --color-sky-400: #4cd2ff; --color-rose-400: #ff7aa6; --color-rose-500: #ff5a90;
+  --card: rgb(30 33 66 / 0.72); --card-hover: rgb(40 44 84 / 0.8); --pane: rgb(22 25 54 / 0.6); --sheet: rgb(26 29 62 / 0.68);
+  --control: rgb(255 255 255 / 0.13); --seg: rgb(255 255 255 / 0.24); --canvas: transparent; --edge: rgb(255 255 255 / 0.3);
+  --material: rgb(24 27 58 / 0.48); --glass-pop: rgb(28 31 64 / 0.84);
+  --glass-hi: rgb(255 255 255 / 0.28); --glass-rim: rgb(255 255 255 / 0.14); --glass-shadow: 0 10px 36px rgb(5 6 25 / 0.45);
+  --mesh-bg: #0b0c1e;
+  --mesh: radial-gradient(60% 55% at 12% 8%, rgb(124 108 255 / 0.4), transparent 70%), radial-gradient(55% 50% at 92% 18%, rgb(76 210 255 / 0.22), transparent 70%),
+          radial-gradient(60% 55% at 80% 100%, rgb(255 90 144 / 0.16), transparent 70%), radial-gradient(50% 50% at 8% 95%, rgb(60 90 220 / 0.22), transparent 70%);
+}
+html[data-palette="glass"][data-theme="light"] {
+  --color-violet-100: #1a1470; --color-violet-200: #2a1fa8; --color-violet-300: #3e2fd0; --color-violet-400: #5646ea; --color-violet-500: #6552f0; --color-violet-600: #6552f0; --color-violet-700: #5240d8;
+  --card: rgb(255 255 255 / 0.7); --card-hover: rgb(255 255 255 / 0.85); --pane: rgb(255 255 255 / 0.55); --sheet: rgb(255 255 255 / 0.7);
+  --control: rgb(255 255 255 / 0.6); --seg: #ffffff; --canvas: transparent; --edge: rgb(0 0 0 / 0.3);
+  --material: rgb(255 255 255 / 0.45); --glass-pop: rgb(255 255 255 / 0.86);
+  --glass-hi: rgb(255 255 255 / 0.9); --glass-rim: rgb(255 255 255 / 0.6); --glass-shadow: 0 10px 32px rgb(40 40 100 / 0.16);
+  --mesh-bg: #eef0fb;
+  --mesh: radial-gradient(60% 55% at 12% 8%, rgb(160 150 255 / 0.65), transparent 70%), radial-gradient(55% 50% at 92% 18%, rgb(130 220 255 / 0.55), transparent 70%),
+          radial-gradient(60% 55% at 80% 100%, rgb(255 170 200 / 0.32), transparent 70%), radial-gradient(50% 50% at 8% 95%, rgb(150 190 255 / 0.35), transparent 70%);
+}
+html[data-palette="glass"] {
+  /* large, concentric radii */
+  /* radii: the one scale in @theme */
+}
+/* grain: a faint static noise dithers the gradients so they show no steps */
+html[data-palette="glass"] { --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); --grain-a: 0.035; }
+html[data-palette="glass"] body { background: var(--grain), var(--mesh), var(--mesh-bg); }
+
+/* what sat on a solid window now lets the mesh through */
+html[data-palette="glass"] [class*="bg-zinc-950"]:not([class*="bg-zinc-950/"]) { background: transparent; }
+html[data-palette="glass"] [class*="bg-zinc-950/"] { background: color-mix(in srgb, var(--color-zinc-950) 45%, transparent); }
+/* glass: the control layer */
+html[data-palette="glass"] :is(.material, header, .popover, [class*="bg-[var(--sheet)]"], [class*="bg-[var(--pane)]"]) {
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: inset 0 0.5px 0 var(--glass-hi), inset 0 0 0 0.5px var(--glass-rim);
+}
+html[data-palette="glass"] header { background: var(--material); }
+html[data-palette="glass"] :is(.popover, [class*="bg-[var(--sheet)]"]) { box-shadow: inset 0 0.5px 0 var(--glass-hi), inset 0 0 0 0.5px var(--glass-rim), var(--glass-shadow); }
+html[data-palette="glass"] .popover { background: var(--glass-pop); }
+html[data-palette="glass"]:not([data-theme="light"]) .popover { background: rgb(34 38 78 / 0.86); background-image: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 40%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 2px 6px rgb(0 0 0 / 0.3), 0 18px 48px rgb(0 0 0 / 0.5); }
+/* only a resting fill, not a hover state: hover:bg-white/[0.07] on every menu row made dark bands */
+html[data-palette="glass"] :is([class^="bg-white/[0.07]"], [class*=" bg-white/[0.07]"]) { backdrop-filter: blur(12px) saturate(1.6); box-shadow: inset 0 0.5px 0 var(--glass-hi); }
+html[data-palette="glass"] [class*="bg-[var(--seg)]"] { box-shadow: inset 0 0.5px 0 var(--glass-hi), 0 1px 4px rgb(0 0 0 / 0.2); }
+html[data-palette="glass"] [class*="bg-[var(--control)]"] { backdrop-filter: blur(12px); }
+/* content: denser frosted fill, no blur on text */
+html[data-palette="glass"] .react-flow__controls-button { background: var(--glass-pop); }
+
+/* solid when asked: no transparency, more contrast */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  html[data-palette="glass"] * { backdrop-filter: none !important; }
+  html[data-palette="glass"]:not([data-theme="light"]) { --card: #1e2142; --card-hover: #262a52; --pane: #161936; --sheet: #1a1d3e; --material: #181b3a; --glass-pop: #1a1d3e; --control: #333869; --seg: #4a51a0; }
+  html[data-palette="glass"][data-theme="light"] { --card: #fff; --card-hover: #fafafa; --pane: #f7f7f8; --sheet: #fff; --material: #f6f6f8; --glass-pop: #fff; --control: #e5e5ea; }
+  html[data-palette="glass"] body { background: var(--mesh-bg); }
+}
+
+/*
+ * Stage: the sidebar lies on the window backdrop, the work sits on a rounded,
+ * denser stage inset from the window edge, as in Linear; the Apple part is the hairline rim, top highlight and soft depth.
+ */
+:root { --backdrop: color-mix(in srgb, var(--color-zinc-950) 62%, #000); --stage: var(--color-zinc-950);
+  --stage-rim: rgb(255 255 255 / 0.07); --stage-hi: rgb(255 255 255 / 0.06); --stage-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 30px rgb(0 0 0 / 0.35); }
+html[data-theme="light"] { --backdrop: color-mix(in srgb, var(--color-zinc-950) 93%, #1a1a40); --stage: #fff;
+  --stage-rim: rgb(0 0 0 / 0.07); --stage-hi: rgb(255 255 255 / 1); --stage-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 6px 24px rgb(20 20 60 / 0.07); }
+.backdrop { background: var(--backdrop); }
+.side { background: transparent; }
+/* phone width: the open sidebar lies over the page, so it needs a ground of its own */
+.side.over { background: var(--glass-pop, var(--sheet)); backdrop-filter: blur(24px); box-shadow: 0 0 40px rgb(0 0 0 / .35); }
+:is(.stage, .pm-dock) { background: var(--stage); border-radius: var(--radius-3xl); box-shadow: inset 0 0.5px 0 var(--stage-hi), inset 0 0 0 0.5px var(--stage-rim), var(--stage-shadow); }
+.stage > header { background: transparent !important; box-shadow: none !important; backdrop-filter: none !important; }
+/* the tint covers the whole backdrop, not the sidebar alone: a sidebar-only tint left a seam in the gap beside the stage */
+html[data-palette="glass"] .backdrop { background: rgb(6 7 20 / 0.42); }
+html[data-palette="glass"][data-theme="light"] .backdrop { background: rgb(255 255 255 / 0.18); }
+/*
+ * Glass stage, refined (the SVG-lens pass
+ * lagged and looked worse, and was dropped). Same frost as iteration 21 and one blur only, but it lives on
+ * ::before: a backdrop-filter on the stage itself made it a backdrop root, so the glass controls inside could only blur
+ * its flat fill. ::after paints a gradient specular rim (light from the top left) with no filter at all.
+ */
+html[data-palette="glass"] :is(.stage, .pm-dock) { position: relative; z-index: 0; background: transparent; border: 1px solid var(--stage-rim); }
+/* edges as Apple draws them: a faint translucent border, a soft top highlight, a dim lower one, and outer depth; no masked hairline */
+html[data-palette="glass"]:not([data-theme="light"]) :is(.stage, .pm-dock) { --stage-rim: rgb(255 255 255 / 0.13);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 1px 1px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.28); }
+/* sheets and dialogs live in the stage and lie over the manager's column: the stage rises over the column while any
+   is there, and the column stays as it is; hidden, it blinked before the sheet had come */
+html[data-palette="glass"] .stage:has(.sheet, .scrim) { z-index: 1; }
+.stage:has(.task-page) .pm-bar { display: none; }
+/* raised, not sunken: the stage is lighter than the darker backdrop
+   around it, lit on the top rim only, with a short shadow outside below; no inner glow or lower inner rim. The large soft
+   shadow is gone: it showed steps beside the sidebar. */
+html[data-palette="glass"][data-theme="light"] :is(.stage, .pm-dock) { --stage-rim: rgb(255 255 255 / 0.75);
+  box-shadow: inset 0 1px 1px #fff, inset 0 0 24px rgb(255 255 255 / 0.35), 0 1px 2px rgb(40 40 100 / 0.06), 0 16px 44px rgb(40 40 110 / 0.14); }
+/* no live blur on the stage (frame rate): behind it lies only the static, already soft mesh, so a
+   tint gives the same picture; the full-window blur was the one expensive thing on every frame */
+html[data-palette="glass"] :is(.stage, .pm-dock)::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; }
+/* a thin tint lets the backdrop colour through; the faint diagonal sheen is where light falls on the pane */
+html[data-palette="glass"]:not([data-theme="light"]) :is(.stage, .pm-dock)::before {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.015) 30%, rgb(255 255 255 / 0.01)), rgb(20 24 60 / 0.16); }
+html[data-palette="glass"][data-theme="light"] :is(.stage, .pm-dock)::before {
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0) 45%), rgb(255 255 255 / 0.45); }
+/* cards and canvas steps: translucent, glass edges, no blur of their own (a blur per card is what costs frames) */
+html[data-palette="glass"]:not([data-theme="light"]) { --card: rgb(36 40 82 / 0.72); --card-hover: rgb(46 50 98 / 0.8); --control: rgb(255 255 255 / 0.1); }
+html[data-palette="glass"][data-theme="light"] { --card: rgb(255 255 255 / 0.82); --card-hover: rgb(255 255 255 / 0.92); }
+
+html[data-palette="glass"] [class*="bg-[var(--card)]"] { box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 0 0 0.5px var(--glass-rim), 0 4px 16px rgb(4 5 20 / 0.16); }
+@media (prefers-reduced-transparency: reduce) {
+  html[data-palette="glass"]:not([data-theme="light"]) :is(.stage, .pm-dock)::before { background: #10122a; }
+  html[data-palette="glass"][data-theme="light"] :is(.stage, .pm-dock)::before { background: #fff; }
+}
+
+/*
+ * Page widths (after Linear): one rule for every screen instead of a column of
+ * arbitrary width floating in the middle. Forms and editors read in one fixed column; lists, tables and dashboards fill
+ * the stage edge to edge.
+ */
+.page-read { margin-inline: auto; width: 100%; max-width: 760px; padding: 32px 40px; }
+/* one width rule for every page (subscriptions, secrets, MCP stretched edge to edge):
+   reading pages 760, working pages (tables, stats, catalogs) 1080, both centred; nothing runs the full stage width */
+.page-fill { margin-inline: auto; width: 100%; max-width: 1080px; padding: 24px 32px; }
+.page-dash { margin-inline: auto; width: 100%; max-width: 1080px; padding: 28px 32px; }
+/* a cycle's list is wider for its eight columns, and its status line keeps to the same edges: the list centres beside its
+   10px scrollbar, the line has none */
+.page-list { margin-inline: auto; max-width: 1200px; }
+@media (min-width: 1280px) {
+  .list-scroll { scrollbar-gutter: stable; }
+  .list-strip { padding-left: max(1.25rem, calc(50% - 605px + 1.25rem)); padding-right: max(1.25rem, calc(50% - 595px + 1.25rem)); }
+}
+@media (max-width: 640px) { .page-read, .page-fill, .page-dash { padding: 20px 14px; } }
+
+/*
+ * The toolbar is part of the stage again, not a bar floating over the content: content scrolls in its own area below it and is clipped cleanly, so
+ * there is one layer and no second blur that never matched the rest. (Iteration 23 floated it; reverted.)
+ */
+
+/*
+ * Scrollbars: a thin rounded thumb on a clear
+ * track, faint at rest and brighter when the pointer is over the scroller, as on macOS. Every palette.
+ */
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { border-radius: var(--radius-full); border: 3px solid transparent; background-clip: padding-box; background-color: rgb(255 255 255 / 0.1); }
+:hover::-webkit-scrollbar-thumb { background-color: rgb(255 255 255 / 0.22); }
+::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: rgb(255 255 255 / 0.36); }
+::-webkit-scrollbar-thumb:active { background-color: rgb(255 255 255 / 0.48); }
+html[data-theme="light"] ::-webkit-scrollbar-thumb { background-color: rgb(0 0 0 / 0.1); }
+html[data-theme="light"] :hover::-webkit-scrollbar-thumb { background-color: rgb(0 0 0 / 0.22); }
+html[data-theme="light"] ::-webkit-scrollbar-thumb:hover { background-color: rgb(0 0 0 / 0.36); }
+html[data-palette="glass"] :hover::-webkit-scrollbar-thumb { background-color: rgb(255 255 255 / 0.28); box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.4); }
+
+body.carrying, body.carrying * { cursor: grabbing !important; user-select: none; }
+
+/*
+ * Glass cards and the side panel, back. Glass without a live blur: a fill between iteration 22 (0.46, too see-through) and 23
+ * (0.72, flat), a diagonal sheen where light falls, a bright top edge and a darker lower one. All static paint, no per-frame cost.
+ */
+html[data-palette="glass"]:not([data-theme="light"]) { --card: rgb(24 27 60 / 0.6); --card-hover: rgb(32 36 74 / 0.68); --pane: rgb(26 29 64 / 0.5); }
+html[data-palette="glass"] [class*="bg-[var(--card)]"] {
+  background-image: linear-gradient(155deg, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.025) 42%, rgb(255 255 255 / 0) 60%, rgb(255 255 255 / 0.035));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 0.5px rgb(255 255 255 / 0.12), inset 0 -1px 0 rgb(0 0 0 / 0.12), 0 6px 18px rgb(4 5 20 / 0.22); }
+html[data-palette="glass"][data-theme="light"] [class*="bg-[var(--card)]"] {
+  background-image: linear-gradient(155deg, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.4) 45%, rgb(255 255 255 / 0.55));
+  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 0.5px rgb(255 255 255 / 0.8), 0 6px 18px rgb(40 40 110 / 0.1); }
+/*
+ * Side panels float, detached from the stage (the panel
+ * glass should stand out from the context): inset 8 px, rounded, their own rim and depth, every palette. In «Стекло» they are
+ * a lighter glass than the stage, lit along the top and leading edge; no backdrop blur, nothing moves behind them.
+ */
+.float-pane { box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 1px 2px rgb(0 0 0 / 0.25), 0 12px 36px rgb(0 0 0 / 0.35); }
+html[data-theme="light"] .float-pane { box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 32px rgb(20 20 60 / 0.12); }
+html[data-palette="glass"] .float-pane { backdrop-filter: none;
+  background-image: linear-gradient(170deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.03) 30%, rgb(255 255 255 / 0.01) 70%, rgb(255 255 255 / 0.04));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.24), inset 0 0 0 0.5px rgb(255 255 255 / 0.14), inset 0 -1px 0 rgb(0 0 0 / 0.2), 0 2px 4px rgb(4 5 20 / 0.3), 0 18px 48px rgb(4 5 20 / 0.45); }
+html[data-palette="glass"]:not([data-theme="light"]) .float-pane { --pane: rgb(44 48 100 / 0.55); }
+html[data-palette="glass"][data-theme="light"] .float-pane { background-image: linear-gradient(170deg, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.45) 40%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 0.5px rgb(255 255 255 / 0.9), 0 18px 44px rgb(40 40 110 / 0.16); }
+/* convex cards: light falls on the top, the body darkens downward, a bright top lip and a shaded bottom */
+html[data-palette="glass"]:not([data-theme="light"]) [class*="bg-[var(--card)]"] {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.015) 45%, rgb(0 0 0 / 0.08));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 0 0 0.5px rgb(255 255 255 / 0.09), inset 0 -1px 0 rgb(0 0 0 / 0.28), 0 1px 2px rgb(0 0 0 / 0.35), 0 6px 14px rgb(4 5 20 / 0.25); }
+
+/* the task sheet slides over the board, layered like an iOS sheet:
+   what lies beneath shows through frosted, so it gets the one blur it needs, only while it is open */
+html[data-palette="glass"] .float-pane.sheet { backdrop-filter: blur(30px) saturate(1.4); }
+/* docked to the window's right edge and running off it,
+   rounded only on the leading side, shorter than the window, layered over the stage and its bar; a dimmer, clearer glass than before, and its grey text one step
+   lighter, so it reads on the glass */
+html[data-palette="glass"]:not([data-theme="light"]) .float-pane.sheet { --pane: rgb(14 16 38 / 0.5);
+  --color-zinc-500: #b3b9e3; --color-zinc-400: #d0d4f3; --color-zinc-600: #9399c8;
+  background-image: linear-gradient(170deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.015) 30%, rgb(255 255 255 / 0) 70%); }
+html[data-palette="glass"][data-theme="light"] .float-pane.sheet { --pane: rgb(255 255 255 / 0.62); }
+/* drawn by the processor (gpu.ts): solid, in the colours of reduced transparency */
+html[data-palette="glass"][data-no-gpu] .float-pane.sheet { backdrop-filter: none; }
+html[data-palette="glass"][data-no-gpu]:not([data-theme="light"]) .float-pane.sheet { --pane: #161936; }
+html[data-palette="glass"][data-no-gpu][data-theme="light"] .float-pane.sheet { --pane: #f7f7f8; }
+/* task titles on glass cards: pure white lifted off the glass, not the glass's own lavender */
+html[data-palette="glass"]:not([data-theme="light"]) [class*="bg-[var(--card)]"] .line-clamp-3.text-zinc-100 { color: #fff; text-shadow: 0 1px 2px rgb(4 5 20 / 0.45); }
+html[data-palette="glass"][data-theme="light"] [class*="bg-[var(--card)]"] .line-clamp-3.text-zinc-100 { color: #0b0b1a; }
+.col-hot { background: linear-gradient(180deg, rgb(124 108 255 / 0.12), rgb(124 108 255 / 0.05)); box-shadow: inset 0 0 0 1.5px rgb(154 136 255 / 0.55), inset 0 0 24px rgb(124 108 255 / 0.18), 0 0 24px rgb(124 108 255 / 0.18); animation: col-hot 120ms ease-out; }
+@keyframes col-hot { from { opacity: 0; } }
+
+/*
+ * Scrollbars in «Стекло»: a quiet hairline that stays out of the design (the lit glass drop of 21:16:29 read as a foreign object). A 4 px capsule of faint white, barely
+ * there at rest, clearer while the pointer is over its scroller, thickening to 6 px under the pointer; no gradient, no rim, no motion.
+ */
+html[data-palette="glass"] ::-webkit-scrollbar { width: 10px; height: 10px; }
+html[data-palette="glass"] ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: var(--radius-full); background-clip: padding-box; background-color: rgb(255 255 255 / 0.07); box-shadow: none; }
+html[data-palette="glass"] :hover::-webkit-scrollbar-thumb { background-color: rgb(255 255 255 / 0.16); box-shadow: none; }
+html[data-palette="glass"] ::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: rgb(255 255 255 / 0.28); }
+html[data-palette="glass"] ::-webkit-scrollbar-thumb:active { background-color: rgb(255 255 255 / 0.36); }
+html[data-palette="glass"][data-theme="light"] ::-webkit-scrollbar-thumb { background-color: rgb(20 20 60 / 0.08); }
+html[data-palette="glass"][data-theme="light"] :hover::-webkit-scrollbar-thumb { background-color: rgb(20 20 60 / 0.18); }
+html[data-palette="glass"][data-theme="light"] ::-webkit-scrollbar-thumb:hover { background-color: rgb(20 20 60 / 0.3); }
+/* a detached task window: resizable by its corner */
+.task-window { resize: both; }
+
+/*
+ * Glass bar over the content, done softly (a bar must not read as its own band). In «Стекло» the toolbar floats over the content: the scheme
+ * canvas and page scrollers run beneath it and are frosted there. The frost has no tint and fades out downward over 16 px,
+ * so there is no edge where the bar ends, only content that softens as it slides under.
+ */
+html[data-palette="glass"] .stage > header { position: absolute; top: 0; inset-inline: 0; z-index: 30; border-bottom-color: transparent; }
+html[data-palette="glass"] .stage > header::before { content: ""; position: absolute; inset: 0 0 -16px 0; z-index: -1; pointer-events: none;
+  backdrop-filter: blur(14px);
+  -webkit-mask: linear-gradient(#000 calc(100% - 28px), transparent); mask: linear-gradient(#000 calc(100% - 28px), transparent); }
+html[data-palette="glass"] :is(.stage-body > .overflow-y-auto, .stage-body > div > .overflow-y-auto)::before { content: ""; display: block; flex: none; height: 48px; }
+html[data-palette="glass"] .bar-pad { padding-top: 48px; }
+
+/* «Цветное стекло» — one surface for both board views. Keep the strongest tint away from the text. */
+.task-glass {
+  --tone: #b6bddf;
+  --paper: linear-gradient(145deg, #252855, #151936);
+  --color-zinc-200: #e6e8fb;
+  --color-zinc-300: #d9ddfa;
+  --color-zinc-400: #c6c9e8;
+  --color-zinc-500: #c6c9e8;
+  --color-rose-300: #ffaabd;
+  --color-rose-200: #ffd0dc;
+  --glint: #ffffff20;
+  --shade: #05061b4a;
+  background: radial-gradient(105% 150% at 105% -20%, color-mix(in srgb, var(--tone) 32%, transparent), transparent 78%),
+    linear-gradient(125deg, color-mix(in srgb, var(--tone) 9%, transparent), transparent), var(--paper);
+  box-shadow: inset 0 1px var(--glint), inset 0 0 0 1px color-mix(in srgb, var(--tone) 24%, transparent), 0 4px 12px var(--shade);
+}
+.task-glass.run-edge { --tone: #53d9ff; }
+.task-glass.queue-edge { --tone: #bda5ff; }
+.task-glass:is(.ask-edge, .wait-edge, .lost-edge) { --tone: #ffbd66; }
+.task-glass.fail-edge { --tone: #ff90a6; }
+[data-theme="light"] .task-glass {
+  --paper: linear-gradient(145deg, #fff, #f6f7ff);
+  --tone: #515a7b;
+  --glint: #fff;
+  --shade: #29255e16;
+  --color-zinc-200: #232342;
+  --color-zinc-300: #404464;
+  --color-zinc-400: #505678;
+  --color-zinc-500: #505678;
+  --color-amber-300: #884600;
+  --color-rose-300: #a5143c;
+  --color-rose-200: #780d30;
+  --color-sky-300: #005976;
+}
+[data-theme="light"] .task-glass.run-edge { --tone: #006684; }
+[data-theme="light"] .task-glass.queue-edge { --tone: #6234ae; }
+[data-theme="light"] .task-glass:is(.ask-edge, .wait-edge, .lost-edge) { --tone: #894700; }
+[data-theme="light"] .task-glass.fail-edge { --tone: #a5143c; }
+.card-key { color: var(--tone); }
+.task-glass .card-face > span.rounded-full { box-shadow: inset 0 0 0 12px rgb(0 0 0 / 22%); }
+html[data-theme="light"] .task-glass .fail-retry { color: var(--color-rose-200); }
+[data-theme="light"] .card-key.rounded-full { background: #ffffffa6; }
+.task-glass:hover { outline: 1px solid color-mix(in srgb, var(--tone) 55%, transparent); outline-offset: -1px; }
+.task-glass:is(.is-active, .is-open) { outline: 2px solid var(--color-violet-500); outline-offset: -1px; }
+@media (hover: none) { .task-glass [data-run] { opacity: 1; } }
+.card-chip { display: inline-flex; height: 22px; flex-shrink: 0; align-items: center; gap: 4px; border-radius: var(--radius-full); padding: 0 6px; font-size: 12px; color: var(--color-zinc-400);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.12); }
+html[data-theme="light"] .card-chip { box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.12); }
+/*
+ * Modals sit raised over a dimmed, blurred app: the scrim darkens and,
+ * in «Стекло», frosts everything behind; the sheet itself is a lighter glass with a lit top edge and deep shadow.
+ */
+.scrim { background: rgb(0 0 0 / 0.45); }
+html[data-theme="light"] .scrim { background: rgb(20 20 40 / 0.22); }
+html[data-palette="glass"] .scrim { background: rgb(4 5 18 / 0.5); backdrop-filter: blur(8px) saturate(1.2); }
+html[data-palette="glass"][data-theme="light"] .scrim { background: rgb(30 30 70 / 0.18); }
+html[data-palette="glass"]:not([data-theme="light"]) .scrim > [class*="bg-[var(--sheet)]"] { background-color: rgb(36 40 80 / 0.82);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 40%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 2px 6px rgb(0 0 0 / 0.3), 0 24px 64px rgb(0 0 0 / 0.55); }
+
+/* scheme backdrop dots: a crisp dot every 24 px, fixed to the screen, fading toward the edges like a distant surface
+    */
+.canvas-dots::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='1' fill='rgb(160,164,200)' fill-opacity='0.2'/%3E%3C/svg%3E"); background-size: 24px 24px;
+  -webkit-mask: radial-gradient(120% 90% at 50% 45%, #000 35%, transparent 100%); mask: radial-gradient(120% 90% at 50% 45%, #000 35%, transparent 100%); }
+.canvas-dots .react-flow { background: transparent; --xy-background-color: transparent; }
+
+textarea.rounded-full { border-radius: var(--radius-lg); }  /* a multi-line field keeps the card radius, not the capsule */
+
+/* the dock zone: a window carried to the right edge shows where it will dock back */
+body::after { content: ''; position: fixed; top: 14px; bottom: 14px; right: 0; width: max(min(1080px, 65vw), min(640px, 100vw - 24px)); border-radius: var(--radius-2xl) 0 0 var(--radius-2xl); pointer-events: none; z-index: 55;
+  background: rgb(139 92 246 / 0.1); box-shadow: inset 0 0 0 1px rgb(167 139 250 / 0.45); opacity: 0; transform: translateX(24px); transition: opacity .16s, transform .2s cubic-bezier(.2,.8,.2,1); }
+body.dock-hot::after { opacity: 1; transform: none; }
+
+/*
+ * An agent at work.
+ * The glyph turns through the shapes of a coding agent's working spinner, in steps,
+ * and the card's edge carries a light running round it. Reduced motion keeps them still.
+ * What moves without end redraws the window for as long as the tab is open, so (a core of the processor for three
+ * cards) it moves by transform, never by a property that repaints, and in steps, --hz of them a second, on one clock
+ * (tick.ts). Under an open sheet each step also blurs the whole sheet again, so there they are half as many.
+ */
+:root { --hz: 20; }
+:root:has(.float-pane.sheet) { --hz: 10; }
+/* the working atom: three orbits tilted into their own planes, an electron running round each;
+   the whole atom turns slowly about its upright axis, so the orbits swing through depth, and breathes in and out */
+.atom { position: relative; display: block; width: 1em; height: 1em; animation: atom-breathe 2.8s steps(calc(1.4 * var(--hz))) infinite; }
+.atom > span { position: absolute; inset: 0; transform-style: preserve-3d; animation: atom-turn 7s steps(calc(7 * var(--hz))) infinite; }
+.atom i { position: absolute; inset: 0; border-radius: 50%; border: max(1px, .075em) solid currentColor; opacity: .8; transform-style: preserve-3d;
+  transform: rotateZ(var(--tilt)) rotateX(72deg); animation: atom-orbit 1.6s steps(calc(1.6 * var(--hz))) infinite; }
+.atom i:nth-child(1) { --tilt: 0deg; }
+.atom i:nth-child(2) { --tilt: 60deg; animation-duration: 1.9s; animation-timing-function: steps(calc(1.9 * var(--hz))); animation-delay: -.5s; }
+.atom i:nth-child(3) { --tilt: -60deg; animation-duration: 2.2s; animation-timing-function: steps(calc(2.2 * var(--hz))); animation-delay: -1.1s; }
+.atom i::after { content: ''; position: absolute; top: -.11em; left: calc(50% - .1em); width: .2em; height: .2em; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 .2em currentColor; }
+/* the nucleus stays out of the turn, a small lit sphere that never flattens */
+.atom b { position: absolute; inset: 36%; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, currentColor 60%); box-shadow: 0 0 .3em currentColor; }
+@keyframes atom-orbit { from { transform: rotateZ(var(--tilt)) rotateX(72deg) rotateZ(0deg) } to { transform: rotateZ(var(--tilt)) rotateX(72deg) rotateZ(360deg) } }
+@keyframes atom-turn { from { rotate: y 0deg } to { rotate: y 360deg } }
+@keyframes atom-breathe { 0%, 100% { scale: .86 } 50% { scale: 1.06 } }
+.run-edge { position: relative; }
+/* many running cards must not march in step: each card's light starts at
+   its own point and laps at its own pace (sibling position picks both, 15 combinations). In the app's violet accent, not blue,
+   a lap of about 4.5 s, between the first and the slow one, and nothing outside the 1 px edge itself: no glow, no halo
+    */
+.run-light { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; padding: 1px; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+/* a square about the card's middle, wide enough to cover it at any turn: drawn once and turned by the compositor. An animated angle
+   in the gradient itself drew every card anew each frame */
+.run-light::after { content: ''; position: absolute; left: -50%; top: 50%; width: 200%; aspect-ratio: 1; translate: 0 -50%;
+  background: conic-gradient(transparent 0 50%, rgb(139 92 246 / 0.15) 64%, rgb(167 139 250 / 0.7) 84%, rgb(221 214 254) 90%, rgb(167 139 250 / 0.3) 95%, transparent 100%);
+  animation: run-edge 4.6s steps(calc(4.6 * var(--hz))) infinite; }
+.run-edge:nth-child(3n+1) > .run-light::after { animation-duration: 4.1s; animation-timing-function: steps(calc(4.1 * var(--hz))); }
+.run-edge:nth-child(3n+2) > .run-light::after { animation-duration: 5.2s; animation-timing-function: steps(calc(5.2 * var(--hz))); }
+.run-edge:nth-child(5n+1) > .run-light::after { animation-delay: -0.9s; }
+.run-edge:nth-child(5n+2) > .run-light::after { animation-delay: -2.7s; }
+.run-edge:nth-child(5n+3) > .run-light::after { animation-delay: -1.6s; }
+.run-edge:nth-child(5n+4) > .run-light::after { animation-delay: -3.6s; }
+@keyframes run-edge { to { rotate: 360deg } }
+@media (prefers-reduced-motion: reduce) { .atom, .atom > span, .atom i, .run-light::after { animation: none; } }
+
+/* «Табло»: the marks of a card, without its pills */
+.tablo .card-chip { height: 18px; padding: 0; box-shadow: none !important; }
+.tablo .card-chip svg { width: 12px; height: 12px; }
+.tablo [data-testid="spent"] { margin-left: 0; gap: 6px; }
+.tablo .card-chip, .tablo .card-chip .text-zinc-400 { color: inherit; gap: 2px; }
+.task-glass > .run-light { opacity: 0.7; }
+
+/* the carried card itself: lifted above its neighbours, tilted a little, not hit-tested (carry.ts) */
+.carried { position: relative; z-index: 50; pointer-events: none; scale: 1.03; rotate: 1.4deg; box-shadow: 0 2px 6px rgb(0 0 0 / 0.25), 0 22px 48px rgb(0 0 0 / 0.45) !important; transition: scale .14s, rotate .14s; }
+.settling { position: relative; z-index: 50; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .carried { scale: none; rotate: none; } }
+html[data-palette="glass"]:not([data-theme="light"]) .carried { --card: rgb(46 50 94); --card-hover: rgb(46 50 94); }
+/* a carried column (carry.ts): the cells of its rows are one solid sheet over the others, its shadow cut where they meet */
+.col-carried { z-index: 5; --sheet: color-mix(in srgb, var(--color-white) 6%, var(--color-zinc-950)); }
+.col-carried.col-carried { background: var(--sheet) !important; box-shadow: 0 8px 40px rgb(0 0 0 / 0.5); clip-path: inset(0 -60px); }
+[data-carry-root] > [data-cols]:last-child > .col-carried { clip-path: inset(0 -60px -60px); }
+html[data-palette="glass"]:not([data-theme="light"]) .col-carried { --sheet: rgb(30 33 66); }
+/* a carried list row: a raised solid strip, level, so the rows under it never show through */
+.task-row.carried { rotate: none; scale: 1.01; background: var(--card-hover); border-radius: var(--radius-lg); }
+html[data-palette="glass"]:not([data-theme="light"]) .task-row.carried { background: rgb(46 50 94); }
+
+/* motion, continued: the segmented thumb glides; buttons give a little when pressed; cards rise a hair under the pointer */
+.seg-thumb { transition: transform 380ms var(--spring), width 380ms var(--spring); }
+button:not(:disabled):active { scale: 0.96; }
+button { transition-property: color, background-color, border-color, box-shadow, opacity, scale; transition-duration: 150ms; }
+.task-card { transition: translate 220ms var(--spring), background-color 150ms; }
+.task-card:hover { translate: 0 -2px; }
+body.carrying .task-card, .task-card.carried, .task-card.settling { translate: none; }
+.react-flow__node:active { scale: 1; }
+@media (prefers-reduced-motion: reduce) { .seg-thumb, .task-card { transition: none; } button:active, .task-card:hover { scale: none; translate: none; } .anim-pop, .anim-sheet { animation: fade-in 140ms ease-out; } }
+/* page scrollers keep the scrollbar's room whether or not they scroll, so content never shifts sideways between pages */
+.stage-body .overflow-y-auto { scrollbar-gutter: stable; }
+/* board and list: the status line floats with the toolbar, and the board scrolls under both, frosted there like every
+   page; before, the board stopped short under the
+   status line and its content was cut on a hard edge. The toolbar's frost reaches down over the status line. */
+html[data-palette="glass"] .sub-bar-strip { position: absolute; top: 48px; inset-inline: 0; z-index: 31; }
+html[data-palette="glass"] .sub-bar-scroll { padding-top: 88px; scroll-padding-top: 88px; }
+html[data-palette="glass"] .stage:has(.sub-bar) > header::before { inset: 0 0 -44px 0;
+  -webkit-mask: linear-gradient(#000 calc(100% - 8px), transparent); mask: linear-gradient(#000 calc(100% - 8px), transparent); }
+/* a task opened as a page over the board has no status line: the toolbar's usual short frost, so its title stays sharp */
+html[data-palette="glass"] .stage:has(.task-page) > header::before { inset: 0 0 -16px 0;
+  -webkit-mask: linear-gradient(#000 calc(100% - 28px), transparent); mask: linear-gradient(#000 calc(100% - 28px), transparent); }
+/* there the frost stays full down to where the content starts, so no row reads through a half-strength strip under the
+   status line (the same complaint as the board's) */
+
+/* onboarding (src/Onboarding.tsx): the question on the left, the organization taking shape on the right, in a glass well
+   lit from below by the accent; each new screen and each new row of the preview rises in */
+.anim-step { animation: step-in 420ms var(--spring) both; }
+@keyframes step-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* the mesh behind the first-run screens, softer than in the app: no grain, only the light it adds.
+   Not a blur of the window: that is done anew at every blink of the caret */
+.onboard { background: linear-gradient(rgb(255 255 255 / .025) 0 0), var(--mesh), var(--mesh-bg); }
+/* the Google sign-in (src/Login.tsx): the mark and «Task Factory» in the middle over frosted glass; colour drifts slowly
+   behind the pane, 4 steps a second. The frost is in the gradients (the edge of a 108 px blur, tint and saturation mixed in),
+   not a live blur of the whole window. The grain sits on top so it shows no steps, and the three lines rise in one after another
+    */
+.signin { position: relative; isolation: isolate; overflow: hidden; background: rgb(12 13 37); }
+.signin-bg { position: fixed; inset: -15%; z-index: -2; }
+.signin-bg i { position: absolute; will-change: transform; }
+.signin-bg i::before { content: ""; position: absolute; inset: -260px; background: radial-gradient(closest-side, rgb(var(--c) / .98) calc(100% - 476px), rgb(var(--c) / .84) calc(100% - 368px),
+  rgb(var(--c) / .69) calc(100% - 314px), rgb(var(--c) / .5) calc(100% - 260px), rgb(var(--c) / .31) calc(100% - 206px), rgb(var(--c) / .16) calc(100% - 152px), rgb(var(--c) / .067) calc(100% - 98px), rgb(var(--c) / .02) calc(100% - 44px), transparent); }
+.signin-bg i:nth-child(1) { left: -10%; top: -10%; width: 60%; height: 65%; --c: 88 63 181; opacity: 0.9; animation: signin-d1 22s steps(88) infinite alternate; }
+.signin-bg i:nth-child(2) { right: -10%; top: -15%; width: 55%; height: 60%; --c: 7 134 192; opacity: 0.55; animation: signin-d2 26s steps(104) infinite alternate; }
+.signin-bg i:nth-child(3) { right: -7%; bottom: -15%; width: 60%; height: 65%; --c: 198 41 121; opacity: 0.5; animation: signin-d1 30s steps(120) infinite alternate-reverse; }
+.signin-bg i:nth-child(4) { left: -15%; bottom: -15%; width: 57%; height: 60%; --c: 39 58 215; opacity: 0.65; animation: signin-d2 24s steps(96) infinite alternate-reverse; }
+@keyframes signin-d1 { to { transform: translate(9%, 7%) scale(1.12); } }
+@keyframes signin-d2 { to { transform: translate(-8%, 6%) scale(.92); } }
+.signin::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--grain, none); }
+.signin-in > * { animation: signin-rise 1.4s cubic-bezier(.2, .7, .1, 1) both; }
+.signin-in > :nth-child(2) { animation-delay: .35s; } .signin-in > :nth-child(n+3) { animation-delay: .7s; }
+@keyframes signin-rise { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+.signin-mark svg { width: 64px; height: 64px; will-change: filter; filter: drop-shadow(0 0 22px rgb(150 110 255 / .55)); animation: signin-glow 5s steps(10) 1.5s infinite; }
+@keyframes signin-glow { 50% { filter: drop-shadow(0 0 34px rgb(170 130 255 / .8)); } }
+.signin-word { font-size: 46px; line-height: 1.5; margin-top: 10px; }
+@media (max-width: 480px) { .signin-mark svg { width: 48px; height: 48px; } .signin-word { font-size: 34px; } }
+.signin-tag { margin-top: 16px; display: flex; align-items: center; gap: 14px; font-size: 13px; font-weight: 300; line-height: 1;
+  letter-spacing: .55em; text-indent: .55em; text-transform: uppercase; color: rgb(228 228 240 / .75); }
+.signin-tag::before, .signin-tag::after { content: ""; width: 34px; height: 1px; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .4)); }
+.signin-tag::after { transform: scaleX(-1); }
+/* this screen is dark in both themes, so its links do not take the theme's grey */
+.signin-legal a { color: rgb(228 228 240 / .75); }
+.signin-legal a:hover { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .signin-bg i, .signin-mark svg { animation: none; } .signin-in > * { animation: fade-in 140ms ease-out both; } }
+.onboard-aside { background: radial-gradient(120% 80% at 70% 110%, rgb(139 92 246 / .28), transparent 60%), radial-gradient(90% 70% at 10% -10%, rgb(56 189 248 / .10), transparent 60%), rgb(255 255 255 / .025);
+  box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .08); }
+.onboard-preview { background: rgb(22 24 52 / .72); box-shadow: 0 30px 80px rgb(0 0 0 / .45), inset 0 0 0 .5px rgb(255 255 255 / .12), inset 0 1px 0 rgb(255 255 255 / .06);
+  backdrop-filter: blur(20px) saturate(1.3); transform: perspective(1200px) rotateY(-8deg) rotateX(3deg); }
+html[data-theme="light"] .onboard-preview { background: rgb(255 255 255 / .8); }
+@media (prefers-reduced-motion: reduce) { .anim-step { animation: fade-in 140ms ease-out; } .onboard-preview { transform: none; } }
+
+.queue-text { color: rgb(165 180 252); }
+html[data-theme="light"] .queue-text { color: rgb(79 70 229); }
+.queue-dots { display: inline-flex; gap: 2px; }
+.queue-dots i { width: 3px; height: 3px; border-radius: var(--radius-full); background: currentColor; animation: queue-dot 1.4s steps(11) infinite; }
+.queue-dots i:nth-child(2) { animation-delay: .2s; } .queue-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes queue-dot { 0%, 80%, 100% { opacity: .25 } 40% { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .queue-dots i { animation: none; opacity: .7; } }
+
+/*
+ * A switched-off step: before,
+ * only opacity, which on a 3.5% glass well barely shows. Now the well loses its fill and gets a dashed outline, its title,
+ * tile and cards go grey and faint, and a «Выключен» pill (OffBadge) sits at full strength. Board, list and scheme alike.
+ */
+.col-off { --off-line: rgb(255 255 255 / 0.2); }
+html[data-theme="light"] .col-off { --off-line: rgb(0 0 0 / 0.22); }
+.col-off.col-off-head { background: none !important; border: 1.5px dashed var(--off-line); border-bottom: 0; }
+.col-off.col-off-cell { background: none !important; border-inline: 1.5px dashed var(--off-line); }
+.col-off.col-off-foot { background: none !important; border: 1.5px dashed var(--off-line); border-top: 0; }
+.col-off.col-off-cell > *, .col-off .off-dim { opacity: 0.4; filter: grayscale(1); }
+.col-off.list-off { background: none !important; box-shadow: none; outline: 1.5px dashed var(--off-line); outline-offset: -1.5px; }
+.col-off.list-off > :not(:first-child) { opacity: 0.4; filter: grayscale(1); }
+.col-off.node-off { background: transparent !important; box-shadow: none; outline: 1.5px dashed var(--off-line); outline-offset: -1.5px; }
+.off-badge { color: var(--color-zinc-200); background: rgb(255 255 255 / 0.1); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.18); }
+html[data-theme="light"] .off-badge { background: rgb(0 0 0 / 0.06); box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.14); }
+/* on a scheme card the pill sits on the card's top edge, over the dashed outline, so it needs a solid ground */
+.node-off .off-badge { background: #2b2e52; }
+html[data-theme="light"] .node-off .off-badge { background: #ececf2; }
+
+.fail-retry { color: var(--color-rose-200); background: rgb(244 63 94 / 0.16); }
+.fail-retry:hover { background: rgb(244 63 94 / 0.28); }
+html[data-theme="light"] .fail-retry { color: rgb(190 18 60); }
+
+/* The line that opens a thread: a pill, its faces a small stack with depth, a red glow while it holds unseen answers. */
+.thread-chip { --lip: rgb(255 255 255 / 0.12); --ground: #252527; background: rgb(255 255 255 / 0.05); box-shadow: inset 0 0.5px 0 var(--lip); transition: background-color 150ms; }
+.thread-chip:hover { background-color: rgb(255 255 255 / 0.1); }
+.thread-chip.is-open { background-color: rgb(from var(--color-violet-500) r g b / 0.2); }
+.thread-chip[data-new] { background-image: linear-gradient(90deg, rgb(255 69 58 / 0.07), rgb(255 69 58 / 0.24)); box-shadow: inset 0 0.5px 0 var(--lip), 0 2px 10px rgb(255 69 58 / 0.12); }
+.thread-face { position: relative; border-radius: 50%; background: linear-gradient(#55555a, #38383b); box-shadow: 0 0 0 2px var(--ground), 2px 2px 6px rgb(0 0 0 / 0.5); }
+.thread-face > * { border-radius: 50%; }
+.thread-face::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22); }
+html[data-palette="glass"] .thread-chip { --ground: #171a33; }
+html[data-palette="glass"] .thread-face { background: linear-gradient(#4b4f78, #2b2e52); }
+html[data-theme="light"] .thread-chip { --lip: rgb(255 255 255 / 0.9); --ground: #fff; background-color: rgb(0 0 0 / 0.05); }
+html[data-theme="light"] .thread-chip:hover { background-color: rgb(0 0 0 / 0.08); }
+html[data-theme="light"] .thread-chip.is-open { background-color: rgb(from var(--color-violet-500) r g b / 0.14); }
+html[data-theme="light"] .thread-face { background: linear-gradient(#fff, #dfe1ea); box-shadow: 0 0 0 2px var(--ground), 1px 2px 5px rgb(0 0 0 / 0.25); }
+
+/*
+ * The agent's live line under a message: its face breathes in a
+ * soft halo while the run really goes; the line comes in where the answer will stand. Transform and opacity only.
+ */
+.live-line { animation: step-in 220ms ease-out; }
+.live-face { position: relative; }
+.live-face::after { content: ''; position: absolute; inset: -2px; border-radius: var(--radius-lg); border: 1.5px solid rgb(167 139 250); opacity: .2; animation: live-face 2.4s steps(calc(1.2 * var(--hz))) infinite; }
+@keyframes live-face { 0%, 100% { opacity: .15; transform: scale(.96); } 50% { opacity: .75; transform: scale(1.06); } }
+.live-line .queue-dots { color: rgb(167 139 250); }
+.wait-fix { background: rgb(139 92 246 / .16); color: rgb(196 181 253); }
+.wait-fix:hover { background: rgb(139 92 246 / .28); }
+html[data-theme="light"] .wait-fix { color: rgb(91 33 182); background: rgb(139 92 246 / .12); }
+/* the mark at work: back layer first, each springs up, overshoots on the way down and settles (LogoMark hop); the 4th is the count, up with the front one */
+.logo-hop g g { animation: logo-hop var(--hop, 1.8s) infinite; }   /* --hop: quicker as more agents work (hopSeconds) */
+.logo-hop g g:nth-child(3) { animation-delay: 0s; }
+.logo-hop g g:nth-child(2) { animation-delay: calc(var(--hop, 1.8s) * .061); }
+.logo-hop g g:nth-child(1), .logo-hop g g:nth-child(4) { animation-delay: calc(var(--hop, 1.8s) * .122); }
+@keyframes logo-hop {
+  0% { transform: translateY(0); animation-timing-function: steps(3); }
+  9% { transform: translateY(-2.6px); animation-timing-function: steps(2); }
+  16% { transform: translateY(.9px); animation-timing-function: steps(2); }
+  22% { transform: translateY(-.6px); animation-timing-function: steps(2); }
+  28% { transform: translateY(.25px); animation-timing-function: steps(1); }
+  34%, 100% { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) { .live-line { animation: none; } .live-face::after { animation: none; opacity: .5; } .logo-hop g g { animation: none; } }
+
+/* a name edited where it stands (Editable.tsx): the tint reaches past the text, nothing moves */
+.editable { border-radius: var(--radius-sm); touch-action: manipulation; }
+.editable:hover, .editable[data-held] { cursor: text; background: color-mix(in srgb, var(--color-white) 7%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-white) 7%, transparent); }
+.editable[data-on] { cursor: text; user-select: text; -webkit-user-select: text; text-overflow: clip; min-width: 2ch; background: none; box-shadow: none; }
+.editable[data-on][class*="line-clamp"] { display: block; }
+@media (pointer: coarse) { .editable:not([contenteditable]) { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } }
+
+/* a file held over a place that takes it */
+[data-over] { box-shadow: 0 0 0 2px var(--color-violet-500) !important; }
+
+/* dictation (src/voice.tsx): words that may still change, the caret while one speaks, the prompt in an empty field */
+.voice-live { color: var(--color-zinc-400); text-decoration: underline dotted var(--color-zinc-500); text-underline-offset: 4px; }
+.voice-caret { display: inline-block; width: 2px; height: 1.1em; vertical-align: -0.2em; background: var(--color-violet-400); animation: voice-blink 1s steps(2, start) infinite; }
+.voice-hint { color: var(--color-zinc-500); }
+@keyframes voice-blink { to { visibility: hidden; } }

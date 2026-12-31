@@ -1,0 +1,6 @@
+node_modules
+dist
+.install
+.git
+docs
+*.log

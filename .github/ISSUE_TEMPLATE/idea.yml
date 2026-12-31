@@ -1,0 +1,13 @@
+name: An idea
+description: Something it should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What gets in your way
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should happen instead

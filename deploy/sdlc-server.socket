@@ -1,0 +1,9 @@
+[Unit]
+Description=Metaframe Task Factory server: its port, open while the server restarts, so that a call waits a second instead of failing
+
+[Socket]
+# the same address as SDLC_HOST and SDLC_PORT in sdlc-server.service: agents are sent to it
+ListenStream=127.0.0.1:5182
+
+[Install]
+WantedBy=sockets.target
