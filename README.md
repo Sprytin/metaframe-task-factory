@@ -62,7 +62,7 @@ The script itself installs Node 24 if you do not have it, and Claude Code and Co
    `In ~/my-app add hello.txt that says hello`.
 
 The board shows the agents at work. The answer comes in the task, the code on the branch `sdlc/<task>`; the last step of the
-ready-made cycle may merge it. It has not been tried on a real Mac yet: tell us how it went.
+ready-made cycle may merge it. This is a beta, and a Mac has had the least use: tell us how it went.
 
 How to stop, update and remove it, and how to put it on a server: [Setup and details](docs/setup.md).
 
