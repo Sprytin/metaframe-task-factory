@@ -114,9 +114,10 @@ export interface Ended { code: number | null; stderr: string; timedOut?: Clock; 
 const WRAPPER = 'd=$1; shift; trap t=1 TERM INT; echo $$ >"$d/pid"; if [ "$t" ]; then (exit 143); '
   // the engine's input stays open while it works: the files of `feed` one after another, an empty one closes it
   // one look a round decides whether a file is there: with a second one, an empty file that came in between passed for a message, and the input stayed open
-  // KILL, not TERM: the trap it has from the shell until it first runs would swallow that, and it would wait for a next file for ever
-  + 'elif [ -e "$d/in.1" ]; then mkfifo "$d/in"; (n=1; while :; do if [ ! -e "$d/in.$n" ]; then sleep .2; elif [ -s "$d/in.$n" ]; then cat "$d/in.$n"; n=$((n+1)); else break; fi; done) >"$d/in" 3<&- & '
-  + '"$@" <"$d/in" 3<&-; c=$?; kill -9 $! 2>/dev/null; (exit $c); else "$@" 3<&-; fi; echo $? >"$d/exit.new"; mv "$d/exit.new" "$d/exit"'
+  // a pipe between the two, not a named one: on a Mac a program that reads a named pipe is never told that it was closed, and waits for ever
+  // the engine's side catches TERM as the shell does, so that the end is written only when the engine has ended; it tells the other side by `over`
+  + 'elif [ -e "$d/in.1" ]; then (n=1; while [ ! -e "$d/over" ]; do if [ ! -e "$d/in.$n" ]; then sleep .2; elif [ -s "$d/in.$n" ]; then cat "$d/in.$n"; n=$((n+1)); else break; fi; done) 3<&- | '
+  + '(trap : TERM INT; "$@" 3<&-; c=$?; : >"$d/over"; exit $c); else "$@" 3<&-; fi; echo $? >"$d/exit.new"; mv "$d/exit.new" "$d/exit"'
 const TICK = 100
 /** How long an engine that has said its last word, its input closed, may take to end. On a person's Mac Claude Code stayed for good, and its question came only when the 12 minutes of silence were over. */
 const LAST_WORD = 5000
