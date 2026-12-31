@@ -77,6 +77,7 @@ How to stop, update and remove it, and how to put it on a server: [Setup and det
   them only what that user may lose, and never open the studio to the internet without https. More: [SECURITY.md](SECURITY.md).
 - **Languages:** English, Russian and a draft of Chinese. [Add yours](docs/localization.md).
 - **Take part:** [CONTRIBUTING.md](CONTRIBUTING.md) · [what changed](CHANGELOG.md)
+- **Write to me:** [sprytin4job@gmail.com](mailto:sprytin4job@gmail.com)
 - **More:** [setup and details](docs/setup.md) · [how the server works](docs/server.md) · [the look](docs/design-system.md) ·
   [license](LICENSE)
 

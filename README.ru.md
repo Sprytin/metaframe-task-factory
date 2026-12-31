@@ -76,6 +76,7 @@ curl -fsSL https://raw.githubusercontent.com/Sprytin/metaframe-task-factory/main
   Подробнее: [SECURITY.md](SECURITY.md).
 - **Языки:** английский, русский и черновой китайский. [Добавить свой](docs/localization.md).
 - **Участвовать:** [CONTRIBUTING.md](CONTRIBUTING.md) · [что изменилось](CHANGELOG.md)
+- **Написать мне:** [sprytin4job@gmail.com](mailto:sprytin4job@gmail.com)
 - **Ещё:** [установка и подробности](docs/setup.ru.md) · [как работает сервер](docs/server.md) ·
   [внешний вид](docs/design-system.md) · [лицензия](LICENSE)
 

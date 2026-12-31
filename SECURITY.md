@@ -15,5 +15,5 @@
 How it is built: “Security model” in [docs/setup.md](docs/setup.md).
 
 ## Report a hole
-Privately: the “Security” tab of this repository, “Report a vulnerability”. Not in a public issue. Say how to repeat it and
+Privately: the “Security” tab of this repository, “Report a vulnerability”, or a letter to [sprytin4job@gmail.com](mailto:sprytin4job@gmail.com). Not in a public issue. Say how to repeat it and
 which commit it is. Only the latest `main` gets fixes.
