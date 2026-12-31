@@ -12,6 +12,8 @@
 - Для тех, кто поручает работу Claude Code или Codex и хочет видеть, что происходит.
 - Работает на вашем компьютере или сервере, через Claude Code и Codex, в которые вы вошли сами, или на ключе API.
 
+**Хотите свой AI SDLC? Помогу его построить:** [sprytin4job@gmail.com](mailto:sprytin4job@gmail.com) · [Telegram](https://t.me/Sprytin) · [LinkedIn](https://www.linkedin.com/in/sprytin)
+
 ## Что умеет
 
 ### Собрать цикл из пары фраз
@@ -76,7 +78,6 @@ curl -fsSL https://raw.githubusercontent.com/Sprytin/metaframe-task-factory/main
   Подробнее: [SECURITY.md](SECURITY.md).
 - **Языки:** английский, русский и черновой китайский. [Добавить свой](docs/localization.md).
 - **Участвовать:** [CONTRIBUTING.md](CONTRIBUTING.md) · [что изменилось](CHANGELOG.md)
-- **Написать мне:** [sprytin4job@gmail.com](mailto:sprytin4job@gmail.com)
 - **Ещё:** [установка и подробности](docs/setup.ru.md) · [как работает сервер](docs/server.md) ·
   [внешний вид](docs/design-system.md) · [лицензия](LICENSE)
 

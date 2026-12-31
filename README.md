@@ -12,6 +12,8 @@ English · [Русский](README.ru.md)
 - It is for anyone who hands work to Claude Code or Codex and wants to see what is going on.
 - It runs on your computer or your server, through the Claude Code and Codex you are signed in to, or an API key.
 
+**Want an AI SDLC of your own? I can help you build it:** [sprytin4job@gmail.com](mailto:sprytin4job@gmail.com) · [Telegram](https://t.me/Sprytin) · [LinkedIn](https://www.linkedin.com/in/sprytin)
+
 ## What it can do
 
 ### Build a cycle from a couple of phrases
@@ -77,7 +79,6 @@ How to stop, update and remove it, and how to put it on a server: [Setup and det
   them only what that user may lose, and never open the studio to the internet without https. More: [SECURITY.md](SECURITY.md).
 - **Languages:** English, Russian and a draft of Chinese. [Add yours](docs/localization.md).
 - **Take part:** [CONTRIBUTING.md](CONTRIBUTING.md) · [what changed](CHANGELOG.md)
-- **Write to me:** [sprytin4job@gmail.com](mailto:sprytin4job@gmail.com)
 - **More:** [setup and details](docs/setup.md) · [how the server works](docs/server.md) · [the look](docs/design-system.md) ·
   [license](LICENSE)
 
