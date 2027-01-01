@@ -1,6 +1,6 @@
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn, type ChildProcess } from 'node:child_process'
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -62,6 +62,22 @@ test('three restarts and a kill of the server in the middle of the work: one run
   assert.ok(c.turns[0].input.some((b: any) => b.kind === 'user' && b.body.includes('Задача APP-')), 'what it was given is kept')
   assert.deepEqual([live().length, readdirSync(join(data, 'runs')).length], [0, 0])
   delete process.env.FAKE_TOOLS; await off('SIGTERM')
+})
+
+test('a restart while the working copy is being made: the copy is made once and the task is worked on', async () => {
+  const repo = join(dir, 'slow-code'), bin = join(dir, 'slow-git'), path = process.env.PATH, real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim()
+  execFileSync('git', ['init', '-q', repo]); execFileSync('git', ['-C', repo, '-c', 'user.name=x', '-c', 'user.email=x@example.com', 'commit', '-q', '--allow-empty', '-m', 'x'])
+  // the folder is there at once, git itself is done a second later: a big repository on a busy disk
+  mkdirSync(bin); writeFileSync(join(bin, 'git'), `#!/bin/sh\n"${real}" "$@"; c=$?\ncase " $* " in *" worktree add "*) sleep 1;; esac\nexit $c\n`, { mode: 0o755 })
+  process.env.PATH = `${bin}:${path}`
+  try {
+    app!.store.put('tasks', { id: 'copy-past', projectId: 'p1', flowId: 'f', key: 0, title: 'past', stepId: 'done', state: 'queued', priority: 'normal', createdAt: 0, updatedAt: 0, repo } as never, 'o1', 'test')   // the organization works on this code already
+    await put('tasks', { id: 'copy', projectId: 'p1', flowId: 'f', key: ++key, title: 'copy', stepId: 'work', state: 'queued', priority: 'normal', costUsd: 0, repo, createdAt: key, updatedAt: key })
+    await until(() => existsSync(join(data, 'worktrees', 'copy')), 'the copy is begun'); await down(); await up()
+    const t = await until(async () => { const t = await task('copy'); return (t.stepId === 'end' || t.state === 'failed') && t }, 'done')
+    assert.equal(t.stepId, 'end', JSON.stringify(t.log)); assert.equal((await runs('copy')).length, 1)
+    assert.equal(t.log.filter((l: any) => /sdlc\/app-/.test(l.text)).length, 1, 'its branch is written down')
+  } finally { process.env.PATH = path }
 })
 
 test('an agent that waits for something of its own in the background is at work: silence and a restart do not end it, the news wakes it', async () => {

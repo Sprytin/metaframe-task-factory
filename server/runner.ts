@@ -156,6 +156,7 @@ export class Runner {
   private stopped = false
   private sweeper?: NodeJS.Timeout
   private sweeping?: Promise<void>
+  private copying = new Set<Promise<unknown>>()   // working copies being made: a stop waits for them
   private clearing = new Map<string, Promise<unknown>>()   // working copies being taken away, by task: a start waits
   private leftWhy = new Map<string, string>()              // copies that stay and why, to say it once
   private log: (s: string) => void
@@ -362,6 +363,8 @@ export class Runner {
     if (this.clock) clearInterval(this.clock)
     clearInterval(this.sweeper)
     await this.sweeping   // a copy half taken away would look like edits
+    // the next server would find a copy half made, or make the same one at the same time; the service manager gives 15 s in all
+    if (this.copying.size) await Promise.race([Promise.allSettled(this.copying), new Promise(r => setTimeout(r, 8000).unref())])
     for (const timer of this.quiet.values()) clearTimeout(timer)
     const all = [...this.active.values(), ...this.compacting.values()]
     if (!runs) { for (const { running } of all) running.leave(); return }
@@ -1914,8 +1917,11 @@ export class Runner {
       let branch = began ?? `sdlc/${tid.toLowerCase()}`
       // not a branch of this task: another board's task with the same number works on this repository too
       if ((!began || moved) && await has(branch)) branch += `-${t.id}`
-      await git(['-C', base, 'worktree', 'add', '--quiet', ...(await has(branch) ? [dir, branch] : ['-b', branch, dir, from])], 120_000)
-      this.patchTask(t.id, {}, `${BRANCH_IS}${branch}`)
+      const old = await has(branch)
+      if (this.stopped) throw new Error('the server is stopping')   // the next one makes it
+      const made = git(['-C', base, 'worktree', 'add', '--quiet', ...(old ? [dir, branch] : ['-b', branch, dir, from])], 120_000).then(() => this.patchTask(t.id, {}, `${BRANCH_IS}${branch}`))
+      this.copying.add(made)
+      await made.finally(() => this.copying.delete(made))
     }
     // Codex's sandbox opens folders, not files: the branch gets one of its own, or the other tasks' would be open with it
     if (agent.engine === 'codex' && !['read-only', 'bypass'].includes(agent.permissions ?? '')) {
