@@ -251,5 +251,7 @@
   "events.old.no_available_account": "账号池“{poolName}”中没有可用账号：额度已用完或未设置密钥，任务等待中",
   "events.old.part_of_the_step": "“{name}”现在是步骤“{dataTitle}”的一部分",
   "events.old.project_remembered": "项目已记住仓库：{repo}",
-  "events.old.worked": "工作 {time}"
+  "events.old.worked": "工作 {time}",
+  "events.pm_tools.repairs": "修复 {key}",
+  "events.pm_tools.repairs_nothing": "不修复任何任务"
 }

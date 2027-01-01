@@ -16,5 +16,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["server/**/*.ts", "e2e/**/*.ts"]
+  "include": ["server/**/*.ts", "e2e/**/*.ts", "deploy/*.ts"]
 }

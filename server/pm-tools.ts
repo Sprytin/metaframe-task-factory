@@ -10,7 +10,7 @@ import { addInput, buildFlow, insertAfter, link, moveStep, removeStep, shortId, 
 import { isKey, keyHolders, nextKey, projectKey, taskRef, tasksAt, type Named } from '../src/keys.ts'
 import { isLook, loose, orderedSteps } from '../src/steps.ts'
 import { acceptFor } from '../src/templates.ts'
-import { TURN, TURN_NAME, takes, type Taking } from '../src/queue.ts'
+import { TURN, TURN_NAME, partAgents, takes, type Taking } from '../src/queue.ts'
 import { validSpec, type Spec } from '../src/cron.ts'
 import { fallbackModels, LEVEL_NAMES, levelOf, levelsOf, modelLabel, type Level } from '../src/models.ts'
 import { OLD_YOU, handTo, isPerson, pickOf, present, refName, type Pick as Choice } from '../src/people.ts'
@@ -95,7 +95,7 @@ export interface Turn {
   gone?: AbortSignal
 }
 type Task = Doc & FromOutside & { projectId: string; flowId: string; key: number; title: string; description?: string; summary?: string; checklist?: Array<{ text: string; done?: boolean }>; stepId: string; state: string; priority?: string; assignee?: string; lead?: string; pick?: Choice; parentId?: string
-  costUsd?: number; tokens?: number; workMin?: number; createdAt?: number; updatedAt?: number; kind?: string; hold?: boolean; startAt?: { at: number }; chain?: number; error?: string; agentRun?: unknown
+  fixes?: string; costUsd?: number; tokens?: number; workMin?: number; createdAt?: number; updatedAt?: number; kind?: string; hold?: boolean; startAt?: { at: number }; chain?: number; error?: string; agentRun?: unknown
   log?: Array<{ at: number; by?: string; via?: string; text: string }>; comments?: Array<{ id: string; at: number; by: string; via?: string; to?: string; text: string; files?: Attached[] }>; files?: Attached[]; repo?: string }
 type Flow = Doc & Taking & { projectId: string; name: string; prompt?: string; nodes: FlowNode[]; edges: FlowEdge[]; order?: number; updatedAt?: number }
 type Project = Doc & { name: string; key?: string; lastKey?: number; orgId: string }
@@ -129,6 +129,7 @@ const REPO = z.string().max(500)
 const FILES = z.array(z.string()).max(MAX_EACH).optional().describe('ids from file_upload')
 /** A description longer than this is for agents: a person gets the summary, so one must come with it. */
 const LONG = 400
+const FIXES = z.string().describe('the finished task whose breakage this one repairs, T-4 or 4: the metric “Broke after release” counts by it')
 const SUMMARY = z.string().max(600).describe(`for a person, shown on the card in place of the description: 2-3 plain non-technical lines in their language, markdown. Required with a description over ${LONG} characters; leave it out when the description is itself short and plain`)
 const summed = (description?: string, summary?: string) => {
   if ((description?.length ?? 0) > LONG && !summary?.trim()) throw bad(tr('prompts.pm_tools.the_description_is_longer_than', { LONG }))
@@ -543,19 +544,19 @@ export class PmTools {
         if (!runs.length) throw bad(tr('prompts.pm_tools.no_agents_worked_on_the', { log: one(a.log, 40), x: [...new Set(this.runs(t).filter(r => r.taskId === x.id).map(r => r.step))].join(', ') || tr('shared.cycle_draft.none') }))
         return data({ step: runs[0].step, runs: runs.length, ...trail(runs, a.text) })
       }
-      return data({ ...this.brief(t, x, flows, all), error: x.error, summary: x.summary, description: x.description, checklist: x.checklist, files: this.listed(x.files), subtasks: all.filter(y => y.parentId === x.id).map(y => this.brief(t, y, flows, all)),
+      return data({ ...this.brief(t, x, flows, all), fixes: x.fixes && all.filter(y => y.id === x.fixes).map(y => this.key(t, y))[0], error: x.error, summary: x.summary, description: x.description, checklist: x.checklist, files: this.listed(x.files), subtasks: all.filter(y => y.parentId === x.id).map(y => this.brief(t, y, flows, all)),
         thread: (x.comments ?? []).slice(-20).map(c => ({ by: this.called(t, c.by), via: c.via, to: this.called(t, c.to), at: when(c.at), text: c.text.slice(0, 8000), files: this.listed(c.files) })), history: (x.log ?? []).slice(-12).map(l => [when(l.at), l.by && l.text.startsWith(`${l.by} `) ? undefined : this.called(t, l.by), l.via && `(${l.via})`, one(l.text, 200)].filter(Boolean).join(' ')),
         runs: this.runs(t).filter(r => r.taskId === x.id).sort((p, q) => q.startedAt - p.startedAt).slice(0, 8).map(r => ({ agent: r.agent, step: r.step, status: r.status, usd: usd(runUsd(r)), at: when(r.startedAt), error: r.error?.slice(0, 300), summary: r.summary?.slice(0, 600) })) })
     }),
     task_create: tool('Create a task. Without step it goes to the cycle\'s input; start=true puts the step\'s agent to work at once.', {
       title: z.string().min(1).max(300), description: z.string().max(20000).optional().describe('markdown: why, what to do, done when'), summary: SUMMARY.optional(), cycle: z.string().optional().describe('default: the project\'s first cycle'), step: z.string().optional(),
-      priority: z.enum(PRIORITY).optional(), parent: z.string().optional().describe('makes it a subtask; refused to an agent: parts of its task go in the checklist of task_update'), assignee: z.string().optional().describe('an agent or a person of the organization by name, "me" for the one you talk to; default the agents of the cycle\'s steps. An agent works every step, in one session, except the pinned ones'), files: FILES, start: z.boolean().optional(),
+      priority: z.enum(PRIORITY).optional(), parent: z.string().optional().describe('makes it a subtask; refused to an agent: parts of its task go in the checklist of task_update'), assignee: z.string().optional().describe('an agent or a person of the organization by name, "me" for the one you talk to; default the agents of the cycle\'s steps. An agent works every step, in one session, except the pinned ones'), files: FILES, start: z.boolean().optional(), fixes: FIXES.optional(),
       repo: REPO.optional().describe('the code it is about: a folder on the server or a git URL. Leave it out unless the person named it: a subtask takes its parent\'s, else the agent finds it'),
     }, async (t, a) => {
       this.noSubtasks(t, a.parent)
       summed(a.description, a.summary)
       const repo = await this.repo(t, a.repo, true)
-      const parent = a.parent ? this.task(t, a.parent) : undefined
+      const parent = a.parent ? this.task(t, a.parent) : undefined, fixes = a.fixes ? this.task(t, a.fixes).id : undefined
       const f = a.cycle || !parent ? this.flow(t, a.cycle) : this.flows(t).find(y => y.id === parent.flowId) ?? this.flow(t)
       const step = a.step ? this.step(f, a.step) : this.steps(f)[0]
       if (!step) throw bad(tr('prompts.pm_tools.the_cycle_has_no_steps', { fName: f.name }))
@@ -569,7 +570,7 @@ export class PmTools {
       const key = this.d.store.tx(() => {
         const key = nextKey(this.project(t), this.list<Task>(t, 'tasks'))
         this.put(t, 'tasks', { id, projectId: t.projectId, flowId: f.id, key, title: one(a.title, 300), ...(a.description ? { description: a.description } : {}), ...(a.summary?.trim() ? { summary: a.summary.trim() } : {}), ...files, stepId, ...(waits ? { hold: true } : {}), state: step.data.kind === 'human' ? 'waiting' : 'queued',
-          priority: a.priority ?? 'normal', ...(parent ? { parentId: parent.id } : {}), ...(repo ? { repo } : {}), ...(assignee ? { assignee } : {}), ...(outside !== undefined ? { outside } : {}), costUsd: 0, createdAt: now, updatedAt: now, log: this.log(t, undefined, rec('events.pm_tools.created_the_task')) })
+          priority: a.priority ?? 'normal', ...(parent ? { parentId: parent.id } : {}), ...(fixes ? { fixes } : {}), ...(repo ? { repo } : {}), ...(assignee ? { assignee } : {}), ...(outside !== undefined ? { outside } : {}), costUsd: 0, createdAt: now, updatedAt: now, log: this.log(t, undefined, rec('events.pm_tools.created_the_task')) })
         return key
       })
       const tid = this.key(t, { key }), link = this.link(t, { id, key, projectId: t.projectId })
@@ -579,7 +580,7 @@ export class PmTools {
     task_update: tool('Change a task\'s title, description, summary, priority, assignee, parent, code or checklist. Pass only what changes.', {
       task: z.string(), title: z.string().min(1).max(300).optional(), description: z.string().max(20000).optional(), summary: SUMMARY.describe('the short text for a person; "" removes it').optional(), priority: z.enum(PRIORITY).optional(), assignee: z.string().nullable().optional().describe('an agent or a person by name, "me", or null for the agents of the cycle\'s steps. An agent works every step from here on, in one session, except the pinned ones; if another one is at work on this step, it is stopped and this one starts. So when you hand over your own task, first leave what the next one needs in task_comment'),
       checklist: z.array(z.object({ text: z.string().min(1).max(200), done: z.boolean().optional() })).max(30).optional().describe('the parts of a large task in order, the whole list each time: send it again with done: true as each is finished'),
-      parent: z.string().nullable().optional().describe('a person\'s to change: an agent keeps parts in checklist'), close_with_subtasks: z.boolean().optional(), files: FILES.describe('ids; replaces the description\'s files'),
+      parent: z.string().nullable().optional().describe('a person\'s to change: an agent keeps parts in checklist'), close_with_subtasks: z.boolean().optional(), fixes: FIXES.nullable().optional(), files: FILES.describe('ids; replaces the description\'s files'),
       repo: REPO.nullable().optional().describe('the code the task is about, when the person says the present one is wrong: a folder on the server or a git URL (for a bare name the answer lists folders that carry it); null when they do not say which: the agent looks again. Only this task changes, from its next run'),
       runtime: z.string().max(200).optional().describe('the machine the task works on: its name, or "server". An agent moves only its own task there, when it needs what only that machine has (the person\'s files, programs, settings): its run stops and starts anew there with the code and the discussion, so first leave what it found in task_comment'),
     }, async (t, a) => {
@@ -609,6 +610,11 @@ export class PmTools {
         const p = a.parent ? this.task(t, a.parent) : undefined, all = this.tasks(t)
         for (let u: Task | undefined = p; u; u = all.find(y => y.id === u!.parentId)) if (u.id === x.id) throw bad(tr('prompts.pm_tools.a_task_cannot_be_its'))
         c.parentId = p?.id; said.push(p ? rec('events.pm_tools.parent', { key: this.key(t, p) }) : rec('events.pm_tools.no_parent'))
+      }
+      if (a.fixes !== undefined) {
+        const broke = a.fixes ? this.task(t, a.fixes) : undefined
+        if (broke?.id === x.id) throw bad(tr('prompts.pm_tools.a_task_cannot_repair_itself'))
+        c.fixes = broke?.id; said.push(broke ? rec('events.pm_tools.repairs', { key: this.key(t, broke) }) : rec('events.pm_tools.repairs_nothing'))
       }
       if (a.runtime !== undefined) {
         if (t.as.kind === 'agent' && x.id !== t.as.taskId) throw new HttpError(403, tr('prompts.pm_tools.an_agent_moves_only_its'))
@@ -962,7 +968,7 @@ export class PmTools {
       t.act(tr('server.pm_tools.created_the_pool', { aName: a.name, said: said.join(', ') }), '#/open/subs'); return tr('prompts.pm_tools.the_pool_is_created_agent')
     }),
     pool_delete: tool('Delete a pool. The person confirms it first.', { pool: z.string() }, (t, a) => {
-      const p = this.named(this.list<Pool>(t, 'pools'), x => x.name, a.pool, tr('shared.pm_tools.pool')), used = this.list<Agent>(t, 'agents').filter(x => x.subscriptionId === p.id).map(x => x.name)
+      const p = this.named(this.list<Pool>(t, 'pools'), x => x.name, a.pool, tr('shared.pm_tools.pool')), used = partAgents(this.list<Agent>(t, 'agents').filter(x => x.subscriptionId === p.id), this.list<Sub>(t, 'subscriptions'), hasLogin, p.members).left.map(x => x.name)
       return this.hold(t, { tool: 'pool_delete', args: { id: p.id }, text: tr('server.pm_tools.delete_the_pool', { pName: p.name, usedLength: !!(used.length), used: (used.length) ? used.join(', ') : '' }) })
     }),
 

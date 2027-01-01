@@ -434,7 +434,7 @@ export class Runtimes {
     const [, id, what, n] = m, put = req.method === 'PUT', file = (f: string) => join(h.dir, f)
     if (!what) return { ...h.job, code: h.code && await this.codeOf(h.code) }
     if (what === 'in' && n) return send(res, file(`in.${n}`))
-    if (what === 'file') { const p = url.searchParams.get('path') ?? ''; if (!h.job.files.includes(p)) throw new HttpError(404, tr('server.app.there_is_no_such_file')); return send(res, join(h.runDir, p)) }
+    if (what === 'file') { const p = url.searchParams.get('path') ?? ''; if (!h.job.files.includes(p) && !this.laidSince(h).includes(p)) throw new HttpError(404, tr('server.app.there_is_no_such_file')); return send(res, join(h.runDir, p)) }
     if (what === 'code' && h.code) {
       const bundle = file('code.bundle'), have = (await readJson(20_000)).have
       h.tree = (await pack(h.code, id, bundle, Array.isArray(have) ? have.map(String).slice(0, 60) : [])).tree
@@ -512,11 +512,17 @@ export class Runtimes {
   }
   private trouble(h: Held, text: string) { writeFileSync(join(h.dir, 'trouble'), text); this.log(`job ${h.job.id}: ${text}`) }
 
+  /** The task's files that came after the start: a message to the agent at work names them. */
+  private laidSince(h: Held): string[] {
+    const dir = join(h.runDir, 'files')
+    return existsSync(dir) ? readdirSync(dir).filter(f => !f.endsWith('.part')).map(f => join('files', f)).filter(f => !h.job.files.includes(f)) : []
+  }
   private state(id: string, h: Held): JobState {
     let inputs = 0
     while (existsSync(join(h.dir, `in.${inputs + 1}`))) inputs++
     const size = (f: string) => { try { return statSync(f).size } catch { return 0 } }, news = join(h.runDir, 'news')
-    return { id, out: size(join(h.dir, 'out')), events: size(join(h.dir, 'events')), inputs, stop: !!h.stopAt, ...(h.job.engine === 'codex' && existsSync(news) ? { news: readFileSync(news, 'utf8') } : {}) }
+    const files = this.laidSince(h)   // after the messages were counted: a message never goes ahead of its files
+    return { id, out: size(join(h.dir, 'out')), events: size(join(h.dir, 'events')), inputs, stop: !!h.stopAt, ...(files.length ? { files } : {}), ...(h.job.engine === 'codex' && existsSync(news) ? { news: readFileSync(news, 'utf8') } : {}) }
   }
 
   /** What the machine needs to have the same checkout: its folder there, the branch, and origin without a login in it. */

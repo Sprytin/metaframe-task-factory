@@ -172,7 +172,9 @@ export class Files {
       const f = this.get(id, orgId); if (!f) continue
       mkdirSync(to, { recursive: true, mode: 0o700 })
       const copy = join(to, this.copyName(f))
-      if (!existsSync(copy)) await copyFile(this.path(id), copy, constants.COPYFILE_FICLONE)   // laid before: the agent may have changed it
+      if (existsSync(copy)) continue   // laid before: the agent may have changed it
+      await copyFile(this.path(id), `${copy}.part`, constants.COPYFILE_FICLONE)
+      await rename(`${copy}.part`, copy)   // whole or not there: another machine may be fetching it (server/runtimes.ts)
     }
   }
 

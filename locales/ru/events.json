@@ -251,5 +251,7 @@
   "events.old.no_available_account": "Нет доступного аккаунта в пуле «{poolName}»: лимиты исчерпаны или не задан ключ, задача ждёт",
   "events.old.part_of_the_step": "«{name}» теперь часть шага «{dataTitle}»",
   "events.old.project_remembered": "Проект запомнил репозиторий: {repo}",
-  "events.old.worked": "работа {time}"
+  "events.old.worked": "работа {time}",
+  "events.pm_tools.repairs": "чинит {key}",
+  "events.pm_tools.repairs_nothing": "ничего не чинит"
 }

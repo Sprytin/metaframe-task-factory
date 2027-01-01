@@ -8,7 +8,9 @@ import { Editable } from './Editable'
 import { IconPicker } from './icons'
 import { emojiIcon } from './emoji'
 import { byOrder, useReorder } from './reorder'
-import { signedOut } from './limits'
+import { ready, signedOut } from './limits'
+import { partAgents } from './queue'
+import { movedText, leftText } from './parting'
 
 const STRATEGY: Record<Pool['strategy'], string> = { 'most-left': tr('ui.pools.evenly'), 'in-order': tr('shared.pm_tools.in_order') }
 
@@ -18,6 +20,11 @@ export function Pools({ orgId, editing, setEditing }: { orgId: string; editing: 
   const [doomed, setDoomed] = useState<Pool | null>(null)
   const subs = useLiveQuery(() => db.subscriptions.where('orgId').equals(orgId).sortBy('createdAt'), [orgId]) ?? []
   const agents = useLiveQuery(() => db.agents.where('orgId').equals(orgId).toArray(), [orgId]) ?? []
+  const secrets = useLiveQuery(() => db.secrets.where('orgId').equals(orgId).toArray(), [orgId]) ?? []
+  const parting = (p: Pool) => {
+    const { to, left } = partAgents(agents.filter(a => a.subscriptionId === p.id), subs, s => ready(s, secrets), p.members)
+    return [leftText(left), movedText(to), tr('ui.pools.the_accounts_stay_only_the')].filter(Boolean).join(' ')
+  }
   return (
     <>
       {pools.length > 0 && (
@@ -53,16 +60,16 @@ export function Pools({ orgId, editing, setEditing }: { orgId: string; editing: 
         </div>
       )}
       {doomed && <ConfirmDialog title={tr('ui.pools.delete_pool_2', { doomedName: doomed.name })} action={tr('ui.agents.delete')} onClose={() => setDoomed(null)}
-        text={agents.some(a => a.subscriptionId === doomed.id) ? tr('ui.pools.the_agents_of_this_pool') : tr('ui.pools.the_accounts_stay_only_the')}
+        text={parting(doomed)}
         onConfirm={() => db.pools.delete(doomed.id)} />}
-      {editing && <PoolDialog orgId={orgId} pool={editing === 'new' ? null : editing} subs={subs} onClose={() => setEditing(null)} />}
+      {editing && <PoolDialog orgId={orgId} pool={editing === 'new' ? null : editing} subs={subs} onClose={() => setEditing(null)} onDelete={p => { setEditing(null); setDoomed(p) }} />}
     </>
   )
 }
 
 const arrow = 'grid h-6 w-6 place-items-center rounded text-zinc-500 hover:bg-white/[0.08] hover:text-zinc-100 disabled:opacity-25'
 
-function PoolDialog({ orgId, pool, subs, onClose }: { orgId: string; pool: Pool | null; subs: Subscription[]; onClose: () => void }) {
+function PoolDialog({ orgId, pool, subs, onClose, onDelete }: { orgId: string; pool: Pool | null; subs: Subscription[]; onClose: () => void; onDelete: (p: Pool) => void }) {
   const [d, setD] = useState<Pool>(pool ?? { id: uid(), orgId, name: '', members: [], strategy: 'most-left', slots: 4, createdAt: Date.now() })
   const members = d.members.flatMap(id => subs.find(s => s.id === id) ?? []), rest = subs.filter(s => !d.members.includes(s.id))
   // an order means something only «По порядку»: putting the accounts in order turns it on
@@ -123,7 +130,7 @@ function PoolDialog({ orgId, pool, subs, onClose }: { orgId: string; pool: Pool 
           </div>
         </div>
         <div className="flex items-center justify-between px-5 py-3">
-          {pool ? <button onClick={async () => { await db.pools.delete(pool.id); onClose() }} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-rose-400 hover:bg-rose-500/10"><Trash2 className="h-3.5 w-3.5" />{' '}{tr('ui.agents.delete')}</button> : <span />}
+          {pool ? <button onClick={() => onDelete(pool)} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-rose-400 hover:bg-rose-500/10"><Trash2 className="h-3.5 w-3.5" />{' '}{tr('ui.agents.delete')}</button> : <span />}
           <div className="flex gap-2">
             <button onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm text-zinc-400 hover:bg-white/[0.07] hover:text-zinc-200">{tr('ui.pm_chat.cancel')}</button>
             <button onClick={save} disabled={!d.name.trim()} className="rounded-lg bg-violet-600 px-3 py-1.5 text-sm font-medium text-[#fff] hover:bg-violet-500 disabled:opacity-40">{tr('ui.cycle_needs.save')}</button>

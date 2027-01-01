@@ -131,6 +131,9 @@ test('pm: tasks: edit, comment, move, start, stop, close', async () => {
   assert.deepEqual([a.title, a.priority, a.assignee, a.parentId], ['Вход', 'urgent', ann.id, 'p1-t2'])
   assert.equal(b.comments.find((c: D) => c.text === 'проверено')?.to, 'dev'); // dev may have answered already
   assert.equal(doc('tasks', 'p1-t3')!.stepId, 'done')
+  await did(['task_update', { task: 'SH-1', fixes: 'SH-3' }]); assert.equal(doc('tasks', 'p1-t1')!.fixes, 'p1-t3')
+  assert.equal((await say([['task_update', { task: 'SH-3', fixes: 'SH-3' }]])).results[0].error, true)
+  await did(['task_update', { task: 'SH-1', fixes: null }]); assert.equal(doc('tasks', 'p1-t1')!.fixes, undefined)
   process.env.FAKE_SLEEP = '20000'
   await did(['task_create', { title: 'Бегущая', step: 'В работе', start: true }])
   const run = rows('tasks').find(x => x.title === 'Бегущая')!

@@ -180,21 +180,29 @@ test('walls: an agent that asks a person waits on its step; the answer resumes t
   assert.equal(runs[0].waiting, undefined)
 })
 
-test('walls: a message a person writes while the agent is at work is its next turn, not lost behind «ждёт ответа»', async () => {
+test('walls: a message a person writes while the agent is at work is not lost behind «ждёт ответа»', async () => {
   process.env.FAKE_ARGS_FILE = argsFile; env('SDLC_SANDBOX', 'off')
-  const midTurn = async (id: string, move: string | undefined, said: Record<string, unknown>) => {
-    env('FAKE_MOVE', move); env('FAKE_SLEEP', '1500')
+  // its input is closed: it has given its answer
+  const closed = () => { const at = join(dir, 'data', 'live'); return existsSync(at) && readdirSync(at).some(d => readdirSync(join(at, d)).some(f => /^in\.\d+$/.test(f) && !readFileSync(join(at, d, f), 'utf8'))) }
+  const midTurn = async (id: string, move: string | undefined, said: Record<string, unknown>, late = false) => {
+    env('FAKE_MOVE', move); env('FAKE_SLEEP', late ? '50' : '1500'); env('FAKE_DEAF', late ? '1' : undefined)
     try {
       await newTask(id)
-      await until(() => runsOf(id)[0]?.status === 'running' || undefined)
-    } finally { env('FAKE_MOVE'); env('FAKE_SLEEP') }
+      await until(() => runsOf(id)[0]?.status === 'running' && (!late || closed()) || undefined)
+    } finally { env('FAKE_MOVE'); env('FAKE_SLEEP'); env('FAKE_DEAF') }
     await req('POST', '/api/ops', { client: 'c1', ops: [{ table: 'tasks', id, op: 'patch', changes: { comments: [...(task(id).comments ?? []), { id: `${id}-c`, by: me, at: Date.now(), ...said }] } }] })
   }
   const lastCall = () => readFileSync(argsFile, 'utf8').trim().split('\n').map(l => JSON.parse(l)).at(-1)
-  // it asked, or it finished the task: either way the same session answers the message first
-  for (const [id, move] of [['w4b', 'ask'], ['w4d', undefined]] as const) {
+  // read at work, it is not said again: what the agent asks, it asks with the message known
+  for (const [id, move] of [['w4f', 'ask'], ['w4g', undefined]] as const) {
     await midTurn(id, move, { text: 'И запиши видео' })
-    await until(() => task(id).stepId === 'done' && !task(id).agentRun && lastCall().prompt.includes('И запиши видео') || undefined)
+    await until(() => !task(id).agentRun && (move ? task(id).state === 'waiting' : task(id).stepId === 'done') || undefined)
+    assert.deepEqual(runsOf(id).map(r => r.entries.map((e: any) => e.took)), [[[`${id}-c`]]], id)
+  }
+  // after its last word, a question or the end of the task: the same session answers the message first
+  for (const [id, move] of [['w4b', 'ask'], ['w4d', undefined]] as const) {
+    await midTurn(id, move, { text: 'И запиши видео' }, true)
+    await until(() => task(id).stepId === 'done' && !task(id).agentRun && lastCall().prompt.includes('И запиши видео') || undefined, 25_000)
     assert.equal(lastCall().resume, runsOf(id)[0].sessionId, `${id}: the same session goes on`)
   }
   // a reply under the agent's message is a call of its own: answered once, the task waits as it did

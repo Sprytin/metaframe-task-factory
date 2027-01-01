@@ -53,11 +53,11 @@ function Slot({ id, n, top, height }: { id: string; n: number; top: number; heig
  * «Табло»: the same steps in the same order. A step with nobody at work is a strip; the others say from the top down who waits for a person, who works and for
  * how long, and who is next, with the reason of the wait said once over the queue.
  */
-export function Tablo({ columns, items, made, marksOf, flow, people, openId, over, heads, headOf, look, stepName, sorted, grab, onOpen, onNewTask }: {
+export function Tablo({ columns, items, made, marksOf, flow, people, openId, over, heads, headOf, look, stepName, grab, onOpen, onNewTask }: {
   columns: Column[]; items: Task[]; made: string /* «task:step» of what the manager's last answer made or moved */; marksOf: (t: Task, step?: StageNode) => Marks; flow: Flow; people: Person[]; openId: string | null; over?: string
   heads: React.RefObject<HTMLDivElement | null>; headOf: (id: string, i: number, name?: string) => React.HTMLAttributes<HTMLElement>
   look: (c: Column) => { Icon: React.ElementType; color: string }; stepName: (c: Column, className: string) => React.ReactNode
-  sorted: (l: Task[]) => Task[]; grab: (id: string, line?: Line & { onDrop: (at: number) => Promise<unknown> }) => (e: React.PointerEvent<HTMLDivElement>) => void; onOpen: (id: string) => void; onNewTask: (stepId?: string) => void
+  grab: (id: string, line?: Line & { onDrop: (at: number) => Promise<unknown> }) => (e: React.PointerEvent<HTMLDivElement>) => void; onOpen: (id: string) => void; onNewTask: (stepId?: string) => void
 }) {
   const me = useMyId()
   const [now, setNow] = useState(Date.now)
@@ -99,11 +99,12 @@ export function Tablo({ columns, items, made, marksOf, flow, people, openId, ove
   }
 
   const cols = columns.map(c => {
-    const here = items.filter(t => t.stepId === c.id), kind = c.step?.data.kind
-    const run = here.filter(t => cardEdge(t, c.step) === 'run-edge').sort((a, b) => began(a) - began(b))
+    // the newest on top in every part of a column; only the queue stands by its turn
+    const here = items.filter(t => t.stepId === c.id).sort((a, b) => b.createdAt - a.createdAt), kind = c.step?.data.kind
+    const run = here.filter(t => cardEdge(t, c.step) === 'run-edge')
     const queue = here.filter(t => !run.includes(t) && queueWait(t))
-    const ask = here.filter(t => c.id !== 'done' && !run.includes(t) && !queue.includes(t) && (kind === 'human' || t.state === 'waiting' || failure(t))).sort((a, b) => stood(a) - stood(b))
-    const rest = sorted(here.filter(t => !run.includes(t) && !queue.includes(t) && !ask.includes(t)))
+    const ask = here.filter(t => c.id !== 'done' && !run.includes(t) && !queue.includes(t) && (kind === 'human' || t.state === 'waiting' || failure(t)))
+    const rest = here.filter(t => !run.includes(t) && !queue.includes(t) && !ask.includes(t))
     const busy = run.length + queue.length + ask.length > 0, agents = kind === 'step' && !!c.step?.data.agent
     // one reason is one queue: its tasks stand under it by their turn
     const queues = new Map<string, Task[]>()

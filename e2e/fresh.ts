@@ -321,6 +321,7 @@ for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => void clean()
 mkdirSync(shots, { recursive: true })
 process.umask(0o022)   // the shell's own does not matter: byDocker tries the strict one itself
 execFileSync('git', ['clone', '-q', '--no-local', here, src])   // the last commit: what is not committed no stranger gets
+execFileSync('git', ['-C', src, 'checkout', '-qB', 'main'])   // as on GitHub: a check of a tag has no branch at all, and uninstall would take the tag for work of one's own
 undo.push(() => browser.close())
 const ends = await Promise.allSettled(ways.map(w => w(browser)))
 await clean()

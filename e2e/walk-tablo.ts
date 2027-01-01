@@ -43,7 +43,7 @@ try {
     edges: [['in', 'work'], ['work', 'check'], ['check', 'ship'], ['ship', 'done'], ['ship', 'look'], ['look', 'done']].map(([source, target]) => ({ id: `${source}-${target}`, source, target, type: 'skill', data: {} })) })
   const HOUR = 3600_000, add = (id: string, key: number, title: string, stepId: string, more: Row = {}) => put('tasks', { id, projectId: 'p1', flowId: 'f1', key, title, stepId, state: 'queued', priority: 'normal', costUsd: 0, createdAt: key, updatedAt: Date.now(), log: [{ at: Date.now(), by: me, text: 'создаёт задачу' }], ...more })
   const said = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, at: Date.now(), by: me, text: 'Готово' }))
-  await add('i1', 1, 'Договориться о домене', 'in'); await add('i2', 2, 'Выбрать шрифт', 'in'); for (let i = 0; i < 12; i++) await add(`d${i}`, 40 + i, `Готовая работа ${i + 1}`, 'done')
+  await add('i1', 1, 'Договориться о домене', 'in', { priority: 'high' }); await add('i2', 2, 'Выбрать шрифт', 'in'); for (let i = 0; i < 12; i++) await add(`d${i}`, 40 + i, `Готовая работа ${i + 1}`, 'done')
   await add('m1', 3, 'Пул агентов: подхватывают задачу друг за другом', 'mine', { state: 'waiting', assignee: me, log: [{ at: Date.now() - 24 * 60_000, text: 'ждёт' }] })
   await add('l1', 4, 'Ссылка на задачу: ABC-41 вместо внутреннего id', 'look', { state: 'waiting', look: 'Адрес открытой задачи', log: [{ at: Date.now() - 50 * HOUR, text: 'ждёт' }] })
   await add('w1', 5, 'Схема цикла: рука и выделение, копирование карточек между схемами, импорт и экспорт', 'work', { parentId: 'i1', priority: 'urgent', costUsd: 1.87, weekPct: 0.7, comments: said(3), checklist: [{ text: 'а', done: true }, { text: 'б' }] })
@@ -66,6 +66,10 @@ try {
   assert.match(await line('mine', 'm1').innerText(), /Ждёт вас · 24\s+мин/); assert.match(await line('look', 'l1').innerText(), /Ждёт вас · 2\s+дн/); await line('look', 'l1').getByTitle('Адрес открытой задачи').waitFor()
   assert.match(await line('work', 'w1').innerText(), /[01]\s+(из ≈\d+\s+)?мин[\s\S]*1\/2[\s\S]*1\.87/); await page.getByTitle('В очереди', { exact: true }).getByText('2').waitFor()
 
+  // the newest made is on top, whatever its priority and time at work; the queue stands by its turn
+  const tasks = (id: string) => column(id).locator('[data-task]').evaluateAll(l => l.map(e => (e as HTMLElement).dataset.task).join(' '))
+  assert.equal(await tasks('work'), 'w2 w1 w3 w4')
+
   // the same marks as on the card of the same task
   const marks = (l: Locator) => l.locator('[data-marks]').evaluateAll(els => els.flatMap(m => [...m.querySelectorAll('[title]:not(.truncate, [data-run], [data-time]), title')].map(e => `${e.getAttribute('title') ?? e.textContent} ${e.getAttribute('title')?.match(/^(Исполнитель|Подзадача)/) ? '' : e.textContent!.replace(' из ', '/')}`)).sort())
   const surface = (l: Locator) => l.evaluate(e => getComputedStyle(e).backgroundImage)
@@ -85,7 +89,7 @@ try {
   await line('work', 'w1').hover(); await line('work', 'w1').locator('[data-run=start]').click(); await until('in the queue', async () => (await task('w1')).agentRun?.status === 'queued')
 
   // a strip opens by a press and closes by its button; a task carried out of it
-  await column('in').click(); await line('in', 'i1').waitFor(); assert.ok(await width('in') >= 200)
+  await column('in').click(); await line('in', 'i1').waitFor(); assert.ok(await width('in') >= 200); assert.equal(await tasks('in'), 'i2 i1')
   // the columns are at their narrowest now: nothing of a task sticks out of it
   assert.deepEqual(await page.locator('.task-row').evaluateAll(l => l.filter(r => [...r.querySelectorAll('*')].some(x => x.getBoundingClientRect().right > r.getBoundingClientRect().right + 0.5 && !x.closest('.truncate, .line-clamp-2'))).map(r => (r as HTMLElement).dataset.task)), [])
   const carry = async (a: { x: number; y: number }, to: string, name?: string) => {

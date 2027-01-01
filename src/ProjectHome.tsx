@@ -9,9 +9,10 @@ import { Settings2 } from 'lucide-react'
 import { Num, SectionHead, ToolbarItems, itemHint, itemName } from './ui'
 import { PmButton } from './PmChat'
 import { setPmSheet, usePmSheet } from './pmSheet'
+import { ProjectMetrics } from './ProjectMetrics'
 
 /**
- * A project's home: its cycles with where the work stands, what it cost, and the project manager beside them
+ * A project's home: its cycles with where the work stands, what it cost, how well it goes (ProjectMetrics), and the project manager beside them
  * (a click on a project opens its dashboard, not one of its cycles).
  */
 export function ProjectHome({ project, onOpenFlow, onSettings }: { project: Project; onOpenFlow: (f: Flow) => void; onSettings: () => void }) {
@@ -45,6 +46,8 @@ export function ProjectHome({ project, onOpenFlow, onSettings }: { project: Proj
               </div>
             ))}
           </div>
+
+          <ProjectMetrics tasks={tasks} />
 
           <section>
             <SectionHead title={tr('ui.project_home.cycles')} />

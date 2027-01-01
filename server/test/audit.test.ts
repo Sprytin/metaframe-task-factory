@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { reviewStats } from '../../src/reviews.ts'
+import { countReturns, metrics } from '../../src/metrics.ts'
 import { ledger, sessionsOf, type Block, type RunLike, type Turn } from '../../src/sessions.ts'
 
 // the audit's records, made out of the run docs the runner writes one per step
@@ -182,4 +183,26 @@ test('a release returning development work leaves the intervening review accepte
   const tasks = [{ id: 't', stepId: 'work', log: [{ at: 4, by: 'ship', text: 'Задача ушла на шаг «work»' }] }]
   assert.equal(reviewStats(runs, tasks, 'judge', 0).checked.get('t')?.back, false)
   assert.equal(reviewStats(runs, tasks, 'dev', 0).returned, 1)
+})
+
+test('metrics: finished tasks of the period, sent back by an agent or a person, asked, priced, broken by the mark of a repair', () => {
+  const at = (...texts: string[]) => texts.map((text, i) => ({ at: 10 + i, text }))
+  const start = 'dev начал работу на шаге «work»', on = 'Задача ушла на шаг «check» · агент 1 мин', end = 'Задача ушла на шаг «Завершено»', ask = 'dev ждёт ответа в обсуждении', carry = 'переносит на «work»'
+  const t = (id: string, log: { at: number; text: string }[], more = {}) => ({ id, stepId: 'done', createdAt: 1, updatedAt: 99, costUsd: +id, log, ...more })
+  const tasks = [
+    t('1', at(start, on, end)),
+    t('2', at(start, ask, 'Задача ушла на шаг «Human»', carry, start, on, end)),   // back from a question: nothing was returned
+    t('3', at(start, on, carry, start, on, end)),
+    t('4', at(start, on, end)), t('5', at(end), { kind: 'epic' }), t('6', at(start), { stepId: 'work' }),
+    t('7', [{ at: 3, text: end }]),   // finished before the period, though changed in it
+  ]
+  const back = countReturns([{ taskId: '4', status: 'returned' }, { taskId: '1', status: 'returned', call: true }, { taskId: '1', status: 'ok' }])
+  const m = metrics(tasks, back, 5, 50), ids = (l: { task: { id: string } }[]) => l.map(d => d.task.id).join()
+  assert.deepEqual([ids(m.done), ids(m.back), ids(m.asked), m.clean, m.askedShare, m.price], ['1,2,3,4', '3,4', '2', 50, 25, 2.5])
+  assert.equal(m.brokenShare, null, 'no repair is marked yet: unknown, not zero')
+  const marked = metrics([...tasks, t('8', [], { stepId: 'work', createdAt: 40, fixes: '1' })], back, 5, 50)
+  assert.deepEqual([ids(marked.broken), marked.brokenShare, marked.broken[0].fixedBy?.id], ['1', 25, '8'])
+  const judge = metrics(tasks, back, 5, 50, { agent: 'judge', tasks: new Set(['2', '3']) })
+  assert.deepEqual([ids(judge.done), judge.askedShare], ['2,3', 0], 'an agent answers for its own questions')
+  assert.equal(metrics(tasks, back, 50, 90).clean, null)
 })

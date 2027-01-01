@@ -235,6 +235,9 @@ export default function App() {
   const rail = narrow || docked && laptop
   const [over, setOver] = useState(false)
   const folded = rail ? !over : sidebar === 'hidden'
+  // unfolded by someone it slides in; there from the start, it just stands
+  const [wasFolded, setWasFolded] = useState(folded), [slides, setSlides] = useState(false)
+  if (wasFolded !== folded) { setWasFolded(folded); setSlides(true) }
   const toggleSidebar = () => rail ? setOver(v => !v) : setSidebar(v => v === 'hidden' ? null : 'hidden')
   useEffect(() => setOver(false), [rail, view, orgId, projectId, flowId, newCycle, pmOpen])
   useEffect(() => {
@@ -304,7 +307,7 @@ export default function App() {
         onChange={k => { iconFor.kind === 'flow' ? db.flows.update(iconFor.id, { icon: k }) : db.projects.update(iconFor.id, { icon: k }) }} />}
       {/* the sidebar folds away to the left, as in macOS apps */}
       {rail && over && <><div className="fixed inset-0 z-30 anim-fade scrim" onMouseDown={() => setOver(false)} /><div className="w-[60px] shrink-0" /></>}
-      <aside className={`side flex shrink-0 flex-col overflow-hidden transition-[width] duration-200 w-60 ${folded ? '!w-[60px]' : rail ? 'over fixed inset-y-0 left-0 z-40' : ''}`}>
+      <aside key={folded ? 'rail' : rail ? 'over' : 'full'} className={`side flex shrink-0 flex-col overflow-hidden ${folded ? 'w-[60px]' : `w-60 ${slides ? 'anim-side' : ''} ${rail ? 'over fixed inset-y-0 left-0 z-40' : ''}`}`}>
         {/* folded, the sidebar keeps a rail of icons */}
         {folded ? (
           <div className="flex min-h-0 w-[60px] flex-1 flex-col items-center">

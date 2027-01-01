@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -81,16 +81,42 @@ test('an answer whose run fails still lands under the message after «Повто
   assert.deepEqual(task('t5').comments.map((c: any) => [isPerson(c.by) ? 'person' : c.by, c.replyTo]), [['dev', undefined], ['person', undefined], ['dev', 'm6'], ['judge', undefined]])
 })
 
-test('a message written while the agent works is answered by its session before the task moves on, and says «later» until then', async () => {
-  await put('flows', { id: 'f2', projectId: 'p1', name: 'Один', color: '#000', updatedAt: 0, nodes: [step('a', 'Работа', 'dev'), step('c', 'Проверка', 'dev'), { id: 'done', data: { kind: 'end', title: 'Завершено' } }],
-    edges: [{ id: 'ac', source: 'a', target: 'c' }, { id: 'cd', source: 'c', target: 'done' }] })
+const f2 = () => put('flows', { id: 'f2', projectId: 'p1', name: 'Один', color: '#000', updatedAt: 0, nodes: [step('a', 'Работа', 'dev'), step('c', 'Проверка', 'dev'), { id: 'done', data: { kind: 'end', title: 'Завершено' } }],
+  edges: [{ id: 'ac', source: 'a', target: 'c' }, { id: 'cd', source: 'c', target: 'done' }] })
+test('a message written while the agent works: «soon», then it has it, in the same run; the next step does not hear it again', async () => {
+  await f2()
   const n = calls().length
   await put('tasks', { id: 't2', projectId: 'p1', flowId: 'f2', key: 2, title: 'T', stepId: 'a', state: 'queued', priority: 'normal', createdAt: 1 })
   await until(() => task('t2')?.state === 'running' && calls().length > n)
   await say('t2', { id: 'm2', text: 'И ещё поправь цвет' })
-  assert.equal(lines('t2').m2, '- later')
+  assert.equal(lines('t2').m2, '- soon')
   await until(() => task('t2').stepId === 'done')
-  assert.match(calls()[n + 1].prompt, /\(человек\): И ещё поправь цвет/); assert.deepEqual(runs('t2')[0].entries[1].took, ['m2'], 'the same run, on its step')
+  const [a, c] = runs('t2'), [e] = a.entries
+  assert.deepEqual([a.entries.length, e.took], [1, ['m2']], 'no second call of the step'); assert.ok(e.read.m2 > e.at)
+  assert.equal(calls().length, n + 2); assert.doesNotMatch(calls()[n + 1].prompt, /поправь цвет/); assert.equal(c.entries[0].took, undefined)
+})
+
+test('a message that comes when the agent has said its last word: its session answers it before the task moves on', async () => {
+  await f2()
+  const n = calls().length, input = () => { const at = join(dir, 'live'); return existsSync(at) ? readdirSync(at).flatMap(d => readdirSync(join(at, d)).filter(f => /^in\.\d+$/.test(f)).map(f => readFileSync(join(at, d, f), 'utf8'))) : [] }
+  process.env.FAKE_DEAF = '1'
+  try {
+    await put('tasks', { id: 't7', projectId: 'p1', flowId: 'f2', key: 7, title: 'T', stepId: 'a', state: 'queued', priority: 'normal', createdAt: 1 })
+    await until(() => calls().length > n && input().includes(''))
+  } finally { delete process.env.FAKE_DEAF }
+  await say('t7', { id: 'm7', text: 'И ещё поправь цвет' })
+  await until(() => task('t7').stepId === 'done', 20_000)
+  assert.match(calls()[n + 1].prompt, /\(человек\): И ещё поправь цвет/); assert.deepEqual(runs('t7')[0].entries[1].took, ['m7'], 'the same run, on its step')
+  assert.equal(calls().length, n + 3); assert.equal(runs('t7')[0].entries[0].took, undefined)
+})
+
+test('one that came at work is «got» until the model says something after it; an engine that takes nothing at work says «later»', () => {
+  const m = { id: 'm', at: 50, by: 'u', text: 'x' }, t = { stepId: 'a', state: 'running', agentRun: { status: 'running', runId: 'r' }, comments: [m] }
+  const phase = (run: object) => receiptsOf([m], { task: t, runs: [{ id: 'r', agent: 'dev', stepId: 'a', status: 'running', ...run }] as any, agents: ['dev'], stepAgent: 'dev', now: 10_000 }).get('m')?.[0]
+  const turn = (at: number) => ({ entry: 0, at, ms: 10, output: [{ kind: 'text' }] }), read = [{ at: 10, took: ['m'], read: { m: 60 } }]
+  assert.deepEqual([phase({ entries: read, turns: [turn(20)] })?.phase, phase({ entries: read, turns: [turn(20), turn(65)] })?.phase], ['got', 'works'])
+  assert.equal(phase({ entries: read, turns: [] })?.since, 60)
+  assert.deepEqual(['claude-code', 'codex', 'antigravity'].map(engine => phase({ engine, entries: [{ at: 10 }], turns: [] })?.phase), ['soon', 'soon', 'later'])
 })
 
 test('a called agent: its failure stands under the message with the reason, and asking again works', async () => {

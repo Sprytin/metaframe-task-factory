@@ -1,7 +1,9 @@
 import { date, said, tr } from './i18n'
 import { ready, signedOut, spentUntil } from './limits'
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLive as useLiveQuery } from './live'
+import { nextAccount } from './queue'
+import { onPlaces } from './places'
 import { ChevronLeft, Copy, Layers, Plus, Trash2, Workflow } from 'lucide-react'
 import {
   ALL_SKILLS, ALL_TOOLS, ENGINES, PROVIDERS, db, renameWorker, uid,
@@ -46,6 +48,13 @@ export function Agents({ orgId }: { orgId: string }) {
   const [selId, setSelId] = useState<string | null>(null)
   const agent = selId === MF ? undefined : agents?.find(a => a.id === selId) ?? agents?.[0]
   const assistant = useAssistant(orgId)
+  useEffect(() => onPlaces(id => {
+    const a = id.startsWith('agent:') ? agents?.find(x => x.name === id.slice(6)) : undefined
+    if (a) setSelId(a.id)
+    return !!a
+  }), [agents])
+  // what it names was deleted: the account the server gives it now, or none
+  const onNow = (a: Agent): Agent => !a.subscriptionId || [...pools, ...subs ?? []].some(x => x.id === a.subscriptionId) ? a : { ...a, subscriptionId: nextAccount(a, subs ?? [], s => ready(s, secrets))?.id }
 
   const free = async (name: string) => freeName(name, (await db.agents.where('orgId').equals(orgId).toArray()).map(a => a.name))
   const add = async () => {
@@ -112,7 +121,7 @@ export function Agents({ orgId }: { orgId: string }) {
       <div className={`relative min-w-0 flex-1 overflow-y-auto ${selId ? '' : 'max-sm:hidden'}`}>
         <button onClick={() => setSelId(null)} className="ml-3 mt-3 flex h-7 items-center gap-1 rounded-lg bg-white/[0.06] pl-1.5 pr-2.5 text-sm font-medium text-zinc-100 sm:hidden"><ChevronLeft className="h-4 w-4" />{tr('ui.agents.agents')}</button>
         {selId === MF && subs && <MetaFrameAgent orgId={orgId} subs={subs.filter(s => s.provider === 'anthropic')} />}
-        {agent && subs && <AgentPage key={agent.id} agent={agent} subs={subs} pools={pools} secrets={secrets}
+        {agent && subs && <AgentPage key={agent.id} agent={onNow(agent)} subs={subs} pools={pools} secrets={secrets}
           skillNames={skills?.map(x => x.name) ?? ALL_SKILLS} skillHints={Object.fromEntries((skills ?? []).map(x => [x.name, x.description]))}
           usedIn={usedIn(agent.name)} onDelete={() => setDoomed(agent)} />}
       </div>

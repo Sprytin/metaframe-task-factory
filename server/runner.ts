@@ -31,7 +31,7 @@ import { dateWords, LATER_MAX, type StartAt } from '../src/start-at.ts'
 import { acceptance, accepts, byButton, isLook, asksStep, lookAfter, loose, onward, orderedSteps, workStep } from '../src/steps.ts'
 import { LEVEL_NAMES, levelOf, levelsOf, priceOf, type Level } from '../src/models.ts'
 import { toldOf } from '../src/told.ts'
-import { LIMIT_FLOOR, inTurn, slotsOf, spentUntil, stepsAhead, takes, type Taking } from '../src/queue.ts'
+import { LIMIT_FLOOR, inTurn, nextAccount, slotsOf, spentUntil, stepsAhead, takes, type Taking } from '../src/queue.ts'
 import { chosenByPerson, handTo, isJudge, isPerson, leadOf, ledBy, mentions, personFor, pickOf, refName, workerOf, type Person, type Pick as Choice } from '../src/people.ts'
 import { addShare, planShare } from './plan-share.ts'
 import type { Usage } from './usage.ts'
@@ -48,7 +48,7 @@ type Scheme = { nodes: Array<Node & { position: { x: number; y: number } }>; edg
 /** Run tokens are kept hashed: the database alone does not let anyone act as a running agent. */
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
-type RunDoc = Doc & { taskId: string; agent: string; call?: boolean; fresh?: boolean; stepId?: string; status?: string; sessionId?: string; engine?: string; subscriptionId?: string; runtimeId?: string; startedAt?: number; endedAt?: number; usd?: number; limitPct?: number; weekPct?: number; total?: SessionTotal; waiting?: boolean; dirs?: string[] /* the folders of its later calls, in `runs/` */; config?: unknown; turns: unknown[]; entries: Array<{ at: number; why: string; took?: string[]; reply?: string /* the message it answers */; told?: string /* the task's text the session was told last: by this prompt, or while it worked (src/told.ts) */; thinking?: string /* the level this call worked at */; news?: true /* this prompt brought a changed one */; compacted?: true /* the session was summed up while it worked */ }> }
+type RunDoc = Doc & { taskId: string; agent: string; call?: boolean; fresh?: boolean; stepId?: string; status?: string; sessionId?: string; engine?: string; subscriptionId?: string; runtimeId?: string; startedAt?: number; endedAt?: number; askedAt?: number; usd?: number; limitPct?: number; weekPct?: number; total?: SessionTotal; waiting?: boolean; dirs?: string[] /* the folders of its later calls, in `runs/` */; config?: unknown; turns: unknown[]; entries: Array<{ at: number; why: string; took?: string[]; read?: Record<string, number> /* of those, when it read the ones that came at work */; reply?: string /* the message it answers */; told?: string /* the task's text the session was told last: by this prompt, or while it worked (src/told.ts) */; thinking?: string /* the level this call worked at */; news?: true /* this prompt brought a changed one */; compacted?: true /* the session was summed up while it worked */ }> }
 type Project = Doc & { orgId: string; key?: string; name: string; prompt?: string }
 type Flow = Doc & Taking & { projectId: string; name: string; prompt?: string; nodes: Node[]; edges: Array<{ source: string; target: string }> }
 type Task = Doc & {
@@ -328,23 +328,46 @@ export class Runner {
     if (!owned) { if (t?.stepId === k.stepId) this.byHand.add(k.docId); this.cancel(k.taskId, 'stopped before the restart') }
   }
   /**
-   * The text of its task for the agent at work, when it is not the one it was told last, and the mark of the one it has read:
-   * from then on its session knows that one. The files are laid first, so each stands where the text says.
+   * What is new in its task for the agent at work: the text, when it is not the one it was told last, and what people wrote to
+   * nobody in particular. Once it has read them its session knows them. The files are laid first, so each stands where the
+   * text says. The mark: the text's (src/told.ts), then the ids of the messages.
    */
   private telling(id: string, doc: Doc, runDir: string, away?: Place): Pick<EngineRun, 'news' | 'heard' | 'compacted'> {
     const entry = (doc.entries as RunDoc['entries']).at(-1)!, orgId = String(doc.orgId), dir = join(runDir, 'files')
-    const now = () => { const t = this.store.get('tasks', id) as Task | undefined; return t && this.active.get(id)?.runId === doc.id && toldOf(t) !== entry.told ? t : undefined }
+    const parts = (mark: string) => { const [text, ...ids] = mark.split(' '); return { text, ids } }
+    const now = (given: string[]) => {
+      const t = this.store.get('tasks', id) as Task | undefined
+      if (!t || this.active.get(id)?.runId !== doc.id) return undefined
+      const known = given.length ? parts(given.at(-1)!).text : entry.told, had = new Set(given.flatMap(g => parts(g).ids))
+      const text = toldOf(t) !== known, said = t.agentRun?.call ? [] : this.unread(t, entry).filter(c => !had.has(c.id))
+      return text || said.length ? { t, text, said } : undefined
+    }
     return {
-      news: async (): Promise<News | undefined> => {
-        const was = now()
+      news: async (given): Promise<News | undefined> => {
+        const was = now(given)
         if (!was) return undefined
-        await this.opts.files.lay((was.files ?? []).map(f => f.id), orgId, dir)
-        const t = now(), project = t && this.store.get('projects', t.projectId) as Project | undefined
-        return project && this.inSpeech(t, () => ({ told: toldOf(t), text: moved(tr('prompts.runner.the_task_was_changed_while', { illustrateText: this.illustrate(textOf(taskId(project, t), t), orgId, dir, 0).text }), away ? pairsOf(runDir, away) : []) }))
+        await this.opts.files.lay([...was.text ? was.t.files ?? [] : [], ...was.said.flatMap(c => c.files ?? [])].map(f => f.id), orgId, dir)
+        // what came while they were laid is told after this: its files are not there yet
+        const is = now(given), t = is?.t, said = is?.said.filter(c => was.said.some(w => w.id === c.id)) ?? [], project = t && this.store.get('projects', t.projectId) as Project | undefined
+        if (!project || !is.text && !said.length) return undefined
+        return this.inSpeech(t, () => ({ told: [toldOf(t), ...said.map(c => c.id)].join(' '), text: moved(this.illustrate([
+          is.text ? tr('prompts.runner.the_task_was_changed_while', { illustrateText: textOf(taskId(project, t), t) }) : '',
+          said.length ? tr('prompts.runner.people_wrote_while', { said: linesOf(this.people(orgId), said) }) : '',
+          tr('prompts.runner.take_it_into_account') ].filter(Boolean).join('\n\n---\n\n'), orgId, dir, 0).text, away ? pairsOf(runDir, away) : []) }))
       },
       compacted: () => { entry.compacted = true },
-      heard: told => { if (entry.told === told) return false; entry.told = told; return true },
+      heard: mark => {
+        const { text, ids } = parts(mark), fresh = ids.filter(c => !entry.took?.includes(c))
+        if (entry.told === text && !fresh.length) return false
+        entry.told = text
+        if (fresh.length) { entry.took = [...entry.took ?? [], ...fresh]; entry.read = { ...entry.read, ...Object.fromEntries(fresh.map(c => [c, Date.now()])) } }
+        return true
+      },
     }
+  }
+  /** What people wrote to nobody in particular since the run's agent was last given the thread (a reply or an @name is a call of its own). */
+  private unread(t: Task, entry?: RunDoc['entries'][number]) {
+    return (t.comments ?? []).filter(c => isPerson(c.by) && c.at > (Number(entry?.at) || 0) && !entry?.took?.includes(c.id) && !this.calledIn(t, [c]).length)
   }
   private oweAgain(t: Task) {
     const r = t.agentRun!, retries = (r.retries ?? 0) + 1
@@ -393,7 +416,9 @@ export class Runner {
     if (t.startAt) this.later.set(t.id, t.startAt.at); else this.later.delete(t.id)
     // it has started or ended some other way; an agent only answering in the thread leaves the time as it is
     if (t.startAt && (t.agentRun && !t.agentRun.call || t.stepId === 'done')) queueMicrotask(() => { if ((this.store.get('tasks', t.id) as Task | undefined)?.startAt) this.patchTask(t.id, { startAt: undefined }) })
-    if (prev && toldOf(prev) !== toldOf(t)) this.active.get(t.id)?.running.changed()   // the agent at work gets the new text
+    // the agent at work gets the new text and what people wrote; a message may be taken back too
+    const people = (x: Task) => (x.comments ?? []).filter(m => isPerson(m.by)).map(m => m.id).join()
+    if (prev && (toldOf(prev) !== toldOf(t) || people(prev) !== people(t))) this.active.get(t.id)?.running.changed()
     if (this.queue.length && prev && (prev.priority !== t.priority || prev.agentRun && !t.agentRun)) queueMicrotask(() => this.pump())   // the turns of the others change
     if (c.origin === 'import' || c.origin === 'runner' && !c.moved) return
     if (prev && prev.stepId === t.stepId && c.origin !== 'agent' && c.origin !== 'runner' && (t.comments?.length ?? 0) > (prev.comments?.length ?? 0)) {
@@ -800,9 +825,19 @@ export class Runner {
 
   /** A call answered or failed: the task goes back to what it was doing; a step run it held up goes on. */
   private endCall(t: Task, extra: Record<string, unknown>, logText: string, by: string) {
-    const back = t.agentRun!.call!.back
-    this.patchTask(t.id, { ...extra, agentRun: back.agentRun ? { ...back.agentRun, status: 'queued', runId: undefined, pid: undefined } : undefined, state: back.state }, logText, by)
+    const back = t.agentRun!.call!.back, now = this.store.get('tasks', t.id) as Task
+    // the answer to a question that stands may come while an agent talks in the thread: it is still the answer, not more talk
+    const waiter = back.state === 'waiting' && !back.agentRun ? this.waitingRun(now) : undefined
+    const took = new Set(waiter?.entries.flatMap(e => e.took ?? [])), since = Number(waiter?.askedAt ?? waiter?.endedAt)
+    const answered = !!waiter && !!now.comments?.some(c => {
+      if (!isPerson(c.by) || c.at <= since || took.has(c.id)) return false
+      const called = this.calledIn(now, [c])
+      return !called.length || called.some(x => x.agent === waiter.agent)
+    })
+    const calls = answered ? now.calls?.filter(c => c.agent !== waiter!.agent) : now.calls
+    this.patchTask(t.id, { ...extra, calls: calls?.length ? calls : undefined, agentRun: back.agentRun ? { ...back.agentRun, status: 'queued', runId: undefined, pid: undefined } : undefined, state: back.state }, logText, by)
     if (back.agentRun) this.enqueue(t.id)
+    if (answered) queueMicrotask(() => { this.goBack(t.id); this.safely(t.id, { answered: true, why: rec('events.runner.an_answer_came_in_the') }) })
   }
 
   /** The waiting tasks, the next to start first. */
@@ -937,6 +972,13 @@ export class Runner {
     return !orgId ? undefined : t.agentRun?.call ? this.agentNamed(String(orgId), t.agentRun.call.agent) : flow && node && this.agentFor(flow, node, t)
   }
 
+  /** The pool or subscription an agent is on. What it names was deleted: the one it goes on with (`nextAccount`). */
+  private accountOf(agent: Agent, orgId: string): string | undefined {
+    const ref = agent.subscriptionId
+    if (!ref || this.store.get('subscriptions', ref) || this.store.get('pools', ref)) return ref
+    return nextAccount(agent, this.store.list('subscriptions', [orgId]) as Sub[], s => this.ready(s))?.id
+  }
+
   /**
    * Which account a run uses. The agent's subscriptionId names a pool or a subscription (the
    * setting is what runs). A pool: among its members of the engine's provider that are not exhausted, the one with most of
@@ -949,13 +991,13 @@ export class Runner {
     const project = this.store.get('projects', t.projectId) as (Doc & { orgId: string }) | undefined
     const agent = this.agentOn(t)
     if (!agent || !project) return { wait: false }
-    const orgId = project.orgId, where = this.whereOf(t, agent)
+    const orgId = project.orgId, where = this.whereOf(t, agent), ref = this.accountOf(agent, orgId)
     // the org's own cloud works under the org's subscriptions, so the account is picked for it as for this computer
     const at = where !== 'server' ? this.pickRuntime(agent, where) : undefined, home = !at && serverLogin()
     if (at && !at.runtime?.cloud) return at
     // a server for people from outside runs nobody's agent on itself: only on the person's own runtime (deploy/user-box.sh)
     if (!at && !this.opts.maxRuns) return { wait: true, note: rec('events.runner.agents_here_work_only_in'), waitInfo: { kind: 'account', reason: 'noserver', agent: agent.name } }
-    if (!at && pageLogin() && agent.engine === 'antigravity' && !onGoogle(this.store.list('subscriptions', [orgId]) as Sub[], this.store.list('pools', [orgId]) as Pool[], agent.subscriptionId)) {   // no Google subscription: this computer's sign-in of the org
+    if (!at && pageLogin() && agent.engine === 'antigravity' && !onGoogle(this.store.list('subscriptions', [orgId]) as Sub[], this.store.list('pools', [orgId]) as Pool[], ref)) {   // no Google subscription: this computer's sign-in of the org
       const ready = this.opts.runtimes.hasAgy(orgId)
       if (ready === undefined) void this.opts.runtimes.here(orgId).then(() => this.pump())
       return ready ? { wait: false } : { wait: true, note: rec('events.runner.sign_in_to_antigravity_on'), waitInfo: { kind: 'account', reason: 'nologin', agent: agent.name, runtime: tr('shared.runner.this_computer') } }
@@ -964,7 +1006,6 @@ export class Runner {
     const subs = this.store.list('subscriptions', [orgId]) as Sub[]
     if (!subs.length && !home) return { wait: true, note: rec('events.runner.the_organization_has_no_subscriptions'), waitInfo: { kind: 'account', reason: 'none', agent: agent.name } }
     const pools = this.store.list('pools', [orgId]) as Pool[]
-    const ref = agent.subscriptionId
     const own = ref ? subs.find(s => s.id === ref) : undefined
     const pool = ref ? pools.find(p => p.id === ref) : undefined
     if (!pool && !own) return home ? { wait: false } : { wait: true, note: rec('events.runner.the_agent_has_no_subscription', { agentName: agent.name }), waitInfo: { kind: 'account', reason: 'unset', agent: agent.name } }
@@ -1019,6 +1060,8 @@ export class Runner {
     return out ? { reason: out.kind === 'api' ? 'key' : 'login', subId: out.id } : { reason: 'engine' }
   }
 
+  /** Signed in, or its key is in «Секреты», as the page's `ready` (src/limits.tsx). */
+  ready(sub: Sub): boolean { return this.hasCredentials(sub, sub.orgId) && !(sub.kind === 'plan' && ['attention', 'expired'].includes(sub.status ?? '')) }
   private hasCredentials(sub: Sub, orgId: string): boolean {
     if (sub.orgId !== orgId) return false
     if (sub.kind !== 'api') return hasLogin(sub)
@@ -1085,7 +1128,7 @@ export class Runner {
     const left = (v: number | undefined, reset: number | undefined) => v === undefined ? tr('prompts.runner.not_measured') : reset && reset <= now ? '100%' : `${Math.round(v)}%`
     const agents = (this.store.list('agents', [orgId]) as Agent[]).filter(a => ENGINES.has(a.engine ?? '')).map(a => {
       const levels = levelsOf(a.model), [input, output] = priceOf(a.model), l = load.get(a.name)
-      const mine = !this.opts.runtimes.onSubs(this.whereOf(t, a), orgId) ? [] : (pools.find(p => p.id === a.subscriptionId)?.members ?? [a.subscriptionId]).flatMap(id => subs.find(s => s.id === id && s.provider === providerOf(a.engine!)) ?? [])
+      const mine = !this.opts.runtimes.onSubs(this.whereOf(t, a), orgId) ? [] : (pools.find(p => p.id === a.subscriptionId)?.members ?? [this.accountOf(a, orgId)]).flatMap(id => subs.find(s => s.id === id && s.provider === providerOf(a.engine!)) ?? [])
       // the same question the queue asks: could this agent start now
       const held = this.pickAccount({ ...t, agentRun: { step: t.stepId, status: 'queued', call: { agent: a.name, comment: '', back: { state: t.state } } } })
       return `- ${[`${a.name}: ${String(a.role ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || tr('shared.cycle_draft.no_description')}`,
@@ -1370,9 +1413,7 @@ export class Runner {
     const last = !call && !stoppedRun && !left && !answered && !alone && agent.lifetime !== 'static' ? this.taskSession(t, agent, orgId) : undefined
     const own = last && inPlace(last) && sameSub(last) ? last : undefined
     const people = this.people(orgId)
-    // a person is named the way everyone sees them, and said to be one: the agent knows whose word it reads
-    const author = (c: { by: string }) => isPerson(c.by) ? tr('prompts.runner.person', { people: refName(people, c.by) }) : c.by
-    const lines = (cs: NonNullable<Task['comments']>) => cs.map(c => `${author(c)}: ${c.text}${marks(c.files)}`).join('\n\n')
+    const lines = (cs: NonNullable<Task['comments']>) => linesOf(people, cs)
     // what a session has not heard: everything said after it ended, and what others wrote while it was at work (a prompt is
     // written once, at the start of an entry, so a message sent meanwhile was never in it)
     const heard = (r: RunDoc) => new Set(this.runsOf(t.id, orgId).filter(x => x.id === r.id || x.sessionId && x.sessionId === r.sessionId).flatMap(x => x.entries.flatMap(e => e.took ?? [])))
@@ -1489,7 +1530,9 @@ export class Runner {
     const box = this.box(account, runDir, orgId)
     if (reuse && stepSkill) (doc.config as { skills: string[] }).skills = [...new Set([...((doc.config as { skills?: string[] }).skills ?? []), stepSkill.name])]
     Object.assign(doc.config as object, { thinking: levelName(thinking), sandbox: !away && sandboxed({ sandbox: box }) ? 'bwrap' : tr('shared.cycle_draft.none') })
-    Object.assign(doc, { status: 'running', stepTime: undefined, stepId: node.id, step: node.data.title, error: undefined, waiting: undefined })
+    // talk in the thread, in the run whose question stands: it goes on waiting for its answer on the step that asked
+    const asks = call && reuse && this.waitingRun(now)?.id === reuse.id
+    Object.assign(doc, { status: 'running', stepTime: undefined, error: undefined, ...(asks ? { askedAt: reuse.askedAt ?? reuse.endedAt } : { stepId: node.id, step: node.data.title, waiting: undefined, askedAt: undefined }) })
     if (reuse) doc.dirs = [...(reuse.dirs as string[] ?? []), runId]   // a later call of the same run has a folder of its own: the session may write there again
     if (prior?.sessionId) doc.resumes = prior.sessionId   // for the audit only: `sessionId` is set when the engine has ended
     // what the continued session had counted before this call; the run keeps it, so a call cut short leaves it standing
@@ -1761,11 +1804,10 @@ export class Runner {
     // the executor for the steps after this one; a task that is over or waits for an answer is given to nobody
     const choice = named && moveTo !== stepId && moveTo !== 'done' && flow.nodes.find(n => n.id === moveTo)?.data.kind !== 'end' ? this.chosen(cur, orgId, agent, named) : undefined
     if (posted || report.files.length) this.comment(cur.id, agent, posted, reply, report.files, report.asks)
-    // a person wrote while it was at work, to nobody in particular (a reply or an @name is a call of its own): the task
-    // stays, and the same session answers it before it goes anywhere
-    const entry = (doc.entries as RunDoc['entries']).at(-1), began = Number(entry?.at) || 0, took = new Set(entry?.took ?? [])
-    const unheard = !gone && !!(this.store.get('tasks', cur.id) as Task | undefined)?.comments?.some(c => isPerson(c.by) && c.at > began && !took.has(c.id) && !this.calledIn(cur, [c]).length)
-    if (unheard) {
+    // a person's message it has not read at work: it came at the very end, or the engine takes none. The task stays, and
+    // the same session answers it before it goes anywhere
+    const latest = this.store.get('tasks', cur.id) as Task | undefined
+    if (!gone && latest && this.unread(latest, (doc.entries as RunDoc['entries']).at(-1)).length) {
       close({ status: 'ok', waiting: true, summary: said.slice(0, 2000) })
       this.patchTask(cur.id, { ...usage, agentRun: undefined, state: 'waiting' }, rec('events.runner.will_answer_the_message_written', { agent }), agent)
       queueMicrotask(() => this.safely(cur.id, { answered: true, why: rec('events.runner.someone_wrote_in_the_thread') }))
@@ -2152,6 +2194,8 @@ const marks = (files?: Attached[]) => (files ?? []).map(f => `\n\0${f.id}\0`).jo
 const MARK = /\0([0-9a-f]{24})\0/g
 /** Inputs whose words may be a stranger's. */
 const OUTSIDE = new Set(['github', 'webhook', 'alert', 'telegram'])
+/** Messages as an agent reads them. A person is named the way everyone sees them, and said to be one: the agent knows whose word it reads. */
+const linesOf = (people: Person[], cs: NonNullable<Task['comments']>) => cs.map(c => `${isPerson(c.by) ? tr('prompts.runner.person', { people: refName(people, c.by) }) : c.by}: ${c.text}${marks(c.files)}`).join('\n\n')
 const lastAt = (r: RunDoc) => Math.max(Number(r.endedAt) || 0, ...r.entries.map(e => Number(e.at) || 0))
 // A later Claude run must preserve the fractions of a cent already counted for Codex.
 const round = (n: number, d = 9) => Math.round(n * 10 ** d) / 10 ** d

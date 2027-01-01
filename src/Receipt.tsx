@@ -52,11 +52,11 @@ export function ReceiptLine({ r, task, comment, stepAgent, onOpen }: { r: Receip
   if (lost && (r.phase === 'got' || r.phase === 'works')) return <LiveLine agent={r.agent} onOpen={open}><Lost r={runtime!} /></LiveLine>
   switch (r.phase) {
     case 'sent': return <LiveLine face={<span className="grid h-5 w-5 shrink-0 place-items-center text-zinc-500"><Check className="h-3.5 w-3.5" /></span>} text={tr('ui.pm_chat.sent')} />
-    case 'later': {
+    case 'soon': case 'later': {
       if (r.agent) return <LiveLine agent={r.agent} text={tr('ui.receipt.will_answer_when_the_current')} />
       // the step's own run at work: it may stop and go on with the message now
       const now = task.agentRun?.status === 'running' && !task.agentRun.call
-      return <LiveLine text={tr('ui.receipt.will_get_it_on_the')}>{now && <Act label={tr('ui.receipt.send_now')} onClick={() => { setError(''); api(`/api/tasks/${task.id}/now`, {}).catch(e => setError((e as Error).message)) }} />}{fail}</LiveLine>
+      return <LiveLine text={r.phase === 'soon' ? tr('ui.receipt.after_the_current_call') : tr('ui.receipt.will_get_it_on_the')}>{now && <Act label={tr('ui.receipt.send_now')} onClick={() => { setError(''); api(`/api/tasks/${task.id}/now`, {}).catch(e => setError((e as Error).message)) }} />}{fail}</LiveLine>
     }
     case 'got': return <LiveLine agent={r.agent} text={tr('ui.receipt.received')} live since={r.since} onOpen={open} />
     case 'works': return <LiveLine agent={r.agent} text={r.doing} live since={r.since} onOpen={open} />

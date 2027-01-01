@@ -260,7 +260,7 @@
   "server.pm_tools.delete_the_agent": "Удалить агента {xName}{usedLength, select, true {; без исполнителя останутся шаги: {used}} other {}}",
   "server.pm_tools.delete_the_cycle": "Удалить цикл «{fName}»{n, select, true { и {n2, plural, one {# задачу} few {# задачи} other {# задач}} в нём} other {}}{ofProject}",
   "server.pm_tools.delete_the_from_the_cycle": "Удалить {kind, select, true {вход} other {шаг}} «{dataTitle}» из цикла «{fName}»{ofProject}",
-  "server.pm_tools.delete_the_pool": "Удалить пул «{pName}»{usedLength, select, true {; без него останутся {used}} other {}}",
+  "server.pm_tools.delete_the_pool": "Удалить пул «{pName}»{usedLength, select, true {; без подписки останутся {used}} other {}}",
   "server.pm_tools.delete_the_project": "Удалить проект «{pName}»: {cycles, plural, one {# цикл} few {# цикла} other {# циклов}}, {n}",
   "server.pm_tools.delete_the_secret": "Удалить секрет {sName}",
   "server.pm_tools.delete_the_skill": "Удалить скилл {sName}{usedLength, select, true {; им пользуются {used}} other {}}",

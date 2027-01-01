@@ -5,7 +5,7 @@ import { db } from './db'
 import { SignInDialog } from './SignIn'
 import { useMe } from './me'
 import type { QueueWait } from './taskui'
-import { openPlaces } from './places'
+import { openAgent, openPlaces } from './places'
 import { RunHere, connectAction } from './runtime'
 
 const clock = (ms: number) => date(ms, { ...(ms - Date.now() > 20 * 3600_000 ? { day: 'numeric', month: 'short' } : {}), hour: '2-digit', minute: '2-digit' })
@@ -63,7 +63,7 @@ export function Waiting({ w, className = '' }: { w: QueueWait; className?: strin
   if (w.reason === 'cloud') return <span className={`queue-text text-xs ${className}`} title={said(w.note)}>{waitWords(w)}</span>   // it passes by itself
   const [label, act] = w.reason === 'login' && sub ? own ? [tr('ui.add_subscription.sign_in'), () => go('subs')] as const : [tr('ui.add_subscription.sign_in'), () => setLogin({ id: sub.id, name: sub.name, provider: sub.provider })] as const
     : w.reason === 'key' ? [tr('ui.cycle_needs.add_key'), () => go('secrets')] as const
-    : w.reason === 'unset' ? [tr('ui.select.choose'), () => go('agents')] as const
+    : w.reason === 'unset' ? [tr('ui.select.choose'), () => w.agent ? openAgent(w.agent) : go('agents')] as const
     : w.reason === 'noserver' ? [tr('ui.add_subscription.connect'), connectAction.onClick] as const   // agents run only on runtimes here: the way is to connect one
     : [w.reason === 'none' ? tr('ui.add_subscription.connect') : tr('ui.app.subscriptions'), () => go('subs')] as const
   return <>

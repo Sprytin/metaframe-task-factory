@@ -61,7 +61,8 @@ export class Waits {
       else this.clocks.get(c.tool_use_id)!.said = JSON.stringify(c.content)
     }
     if (c.type !== 'tool_use') return
-    if (c.name === 'ScheduleWakeup') this.clocks.set(c.id, { once: true, until: Date.now() + (Number(c.input?.delaySeconds) || 0) * 1000 + 60_000 })
+    if (c.name === 'ScheduleWakeup' && c.input?.stop) for (const [id, x] of this.clocks) { if (x.until) this.clocks.delete(id) }   // it called its wakeup off
+    else if (c.name === 'ScheduleWakeup') this.clocks.set(c.id, { once: true, until: Date.now() + (Number(c.input?.delaySeconds) || 0) * 1000 + 60_000 })
     if (c.name === 'CronCreate') this.clocks.set(c.id, { once: c.input?.recurring === false })
     if (c.name === 'CronDelete') for (const [id, x] of this.clocks) if (c.input?.id && x.said?.includes(c.input.id)) this.clocks.delete(id)
   }

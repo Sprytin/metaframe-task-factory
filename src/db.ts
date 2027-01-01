@@ -215,6 +215,7 @@ export interface Task {
   parentId?: string                  // a task's parent task; any depth
   order?: number                     // hand order within its step, set by dropping between cards («Вручную»)
   autoClose?: boolean                // finish this parent when all its children are finished
+  fixes?: string                     // the finished task whose breakage this one repairs (src/metrics.ts)
   title: string; description?: string
   summary?: string                   // a short plain retelling for a person, shown over the description written for agents
   checklist?: Array<{ text: string; done?: boolean }>   // the parts of a large task, kept by its agent, who makes no subtasks
@@ -287,7 +288,7 @@ export interface RunDoc {
   id: string; orgId: string; taskId: string; flowId: string; stepId: string; agent: string; step: string; engine?: string
   status: 'ok' | 'running' | 'returned' | 'failed' | 'stopped'; error?: string; excused?: import('./sessions').Excused; summary?: string; call?: boolean /* an answer in the thread, not the step's work */; waiting?: boolean /* its question waits for the answer */
   config: { model: string; thinking: string; permissions: string; environment: string; lifetime: string; systemPrompt: string; tools: string[]; whole?: boolean /* every tool of the engine, `tools` is empty */; mcp: string[]; skills: string[]; off: string[]; sandbox?: string }
-  entries: Array<{ at: number; why: string; took?: string[] /* the thread messages its prompt carried */; told?: string /* src/told.ts */; news?: boolean; thinking?: string /* the level this call worked at */ }>
+  entries: Array<{ at: number; why: string; took?: string[] /* the thread messages its prompt carried, and those it read at work */; read?: Record<string, number> /* when it read the latter */; told?: string /* src/told.ts */; news?: boolean; thinking?: string /* the level this call worked at */ }>
   turns: import('./sessions').Turn[]
   startedAt: number; endedAt?: number; usd?: number; sessionId?: string; resumes?: string /* the session it continues, from its start */; after?: string; fresh?: boolean
   subscriptionId?: string                            // the subscription that served this run

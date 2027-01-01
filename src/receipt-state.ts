@@ -1,17 +1,18 @@
 /**
  * What became of a person's message in a task's thread. Read from the server's own records, never guessed from time: a run names the messages its prompt
- * carried (`entries[].took`), the task names the run it owes (`agentRun`), what that run lacks (`wait`) and who is called
+ * carried or it read at work (`entries[].took`), the task names the run it owes (`agentRun`), what that run lacks (`wait`) and who is called
  * next (`calls`). Once the agent's answer is in the thread there is nothing left to say.
  *
  * No imports: the server's tests run it in Node.
  */
 import { tr } from './i18n.ts'
 interface TaskComment { id: string; at: number; by: string; to?: string; replyTo?: string; text: string }
-interface RunDoc { id: string; agent: string; stepId: string; status: string; call?: boolean; error?: string; entries: Array<{ at: number; took?: string[] }>; turns: Array<{ entry: number; live?: boolean; output: Array<{ kind: string; tool?: string }> }> }
+interface RunDoc { id: string; agent: string; engine?: string; stepId: string; status: string; call?: boolean; error?: string; entries: Array<{ at: number; took?: string[]; read?: Record<string, number> }>; turns: Array<{ entry: number; at?: number; ms?: number; live?: boolean; output: Array<{ kind: string; tool?: string }> }> }
 interface Task { stepId: string; state: string; agentRun?: { status: string; runId?: string; wait?: object; call?: { agent: string; comment: string } }; calls?: Array<{ agent: string; comment: string }>; comments?: TaskComment[] }
 export type Receipt = { agent?: string; since?: number; runId?: string; why?: string } & (
   | { phase: 'sent' }       // written, the agent has not taken it yet
   | { phase: 'wait' }       // a run is owed and cannot start: the reason is in task.agentRun.wait
+  | { phase: 'soon' }       // the step's agent is at work and reads it between two of its calls
   | { phase: 'later' }      // someone is at work on the task now; the message is read after that
   | { phase: 'got' }        // the run has it, the model has not said anything yet
   | { phase: 'works'; doing: string }
@@ -45,9 +46,10 @@ function one(m: TaskComment, who: string | undefined, a: Around): Receipt | unde
   const fine = (x: typeof mine[number]) => x.run.status === 'ok' || x.run.status === 'returned'
   if (act && (!act.last || fine(act) || mine.some(x => x.run !== act.run && fine(x)))) return undefined
   if (act?.run.status === 'running') {
-    if (task.comments?.some(c => c.by === agent && c.at > act.e.at)) return undefined   // the answer is here, the run's record closes a moment later
-    const at = { agent, since: act.e.at, runId: act.run.id }, i = act.run.entries.length - 1
-    return act.run.turns.some(t => t.entry === i && t.output.length) ? { phase: 'works', doing: doingNow(act.run), ...at } : { phase: 'got', ...at }
+    const since = act.e.read?.[m.id] ?? act.e.at   // one that came at work has been its since it was read
+    if (task.comments?.some(c => c.by === agent && c.at > since)) return undefined   // the answer is here, the run's record closes a moment later
+    const at = { agent, since, runId: act.run.id }, i = act.run.entries.length - 1
+    return act.run.turns.some(t => t.entry === i && t.output.length && (since === act.e.at || (t.at ?? 0) + (t.ms ?? 0) >= since)) ? { phase: 'works', doing: doingNow(act.run), ...at } : { phase: 'got', ...at }
   }
   const call = r?.call?.comment === m.id && (!who || r.call.agent === who)
   // a run of the step is owed: its agent reads the whole thread when it starts
@@ -60,6 +62,8 @@ function one(m: TaskComment, who: string | undefined, a: Around): Receipt | unde
     if (asked) return { phase: act.run.status === 'stopped' ? 'stopped' : 'failed', agent, why: act.run.error, runId: act.run.id, again: 'ask' }
     return act.run.stepId === task.stepId && (task.state === 'failed' || task.state === 'stopped') ? { phase: task.state, agent, why: act.run.error, runId: act.run.id, again: 'step' } : undefined
   }
+  // Antigravity takes nothing while it works (server/engines.ts)
+  if (r?.status === 'running' && !r.call && !who && runs.find(x => x.id === r.runId)?.engine !== 'antigravity') return { phase: 'soon' }
   if (r && !who) return { phase: 'later' }
   if (a.now - m.at < 4000) return { phase: 'sent', agent: who ?? (task.state === 'waiting' ? a.stepAgent : undefined) }
   return undefined

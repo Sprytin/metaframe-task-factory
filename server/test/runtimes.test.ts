@@ -246,6 +246,20 @@ test('the connection is lost in the middle, the program restarts, the server too
   assert.deepEqual([runs('t2').length, runs('t2')[0].status, task('t2').comments.length], [1, 'ok', 1]); assert.equal(readFileSync(join(data, 'worktrees', 't2', 'loose.txt'), 'utf8'), 'loose\n')
 })
 
+test('a person\'s message with a file reaches the agent at work there, and the file is where it says', async () => {
+  const told = join(dir, 'told-there'); await off(); env.FAKE_HEARD_FILE = told; on()
+  writeFileSync(hold, '')
+  try {
+    await add('tm'); await until(() => task('tm').state === 'running' && existsSync(join(root, 'live')) && readdirSync(join(root, 'live')).some(d => existsSync(join(root, 'live', d, 'pid'))), 'at work there')
+    const up = await fetch(`http://127.0.0.1:${port}/api/orgs/o1/files?name=late.txt`, { method: 'POST', headers: { 'content-type': 'text/plain', 'x-sdlc': '1', cookie }, body: 'code 5120' }), file = await up.json()
+    assert.equal(up.status, 200, JSON.stringify(file))
+    const r = await req('POST', '/api/ops', { client: 't', ops: [{ table: 'tasks', op: 'patch', id: 'tm', changes: { comments: [{ id: 'mf', by: 'Вы', at: Date.now(), text: 'вот', files: [file] }] } }] }); assert.equal(r.status, 200)
+    await until(() => readdirSync(join(root, 'live')).some(d => existsSync(join(root, 'live', d, 'in.2'))), 'it is there'); rmSync(hold)
+    await until(() => task('tm').stepId === 'end', 'done')
+  } finally { rmSync(hold, { force: true }); await off(); delete env.FAKE_HEARD_FILE; on() }
+  assert.deepEqual(JSON.parse(readFileSync(told, 'utf8').trim()), ['code 5120']); assert.deepEqual([runs('tm').length, runs('tm')[0].entries.length, runs('tm')[0].entries[0].took], [1, 1, ['mf']])
+})
+
 test('work comes down one stream: a quiet machine hardly asks, and a stream that dies without a word is opened anew', async () => {
   await until(() => runtime().online, 'on'); await new Promise(r => setTimeout(r, 500))
   const asked: string[] = [], note = (q: { url?: string }) => { if (q.url?.startsWith('/api/runtime/')) asked.push(q.url.slice(13)) }

@@ -25,7 +25,7 @@ export interface Job { id: string; engine: EngineId; args: string[]; env: Record
   runnable?: string[]   // of `files`, what runs (a skill's script): it keeps the right to
   code?: { dir: string; repo: string; branch: string; head?: string; origin?: string } }
 /** A job as the server knows it: how much of the output it has, how many messages there are for the engine, whether to stop it. */
-export interface JobState { id: string; out: number; inputs: number; stop: boolean; news?: string; /** as `out`, of what its monitors said */ events?: number }
+export interface JobState { id: string; out: number; inputs: number; stop: boolean; news?: string; /** of the task's, what was laid after the start */ files?: string[]; /** as `out`, of what its monitors said */ events?: number }
 type Key = { url: string; key: string; id: string }
 interface Held { job: Job; live: string; running?: Running; end?: Ended; head?: string; news?: string; heard?: string; stopped?: boolean }
 
@@ -105,6 +105,10 @@ async function run() {
     say(`${id}: back in touch with the work`)
   } catch { rmSync(join(lives, id), { recursive: true, force: true }) }   // it had not begun
 
+  async function fetchTo(id: string, f: string, to: string, runnable = false) {
+    mkdirSync(dirname(to), { recursive: true })
+    await pipeline(Readable.fromWeb((await ask(`jobs/${id}/file?path=${encodeURIComponent(f)}`)).body as never), createWriteStream(to, { mode: runnable ? 0o700 : 0o600 }))
+  }
   async function start(id: string) {
     starts++; await clearing
     const job = await (await ask(`jobs/${id}`)).json() as Job, live = join(lives, id), started = Date.now()
@@ -112,10 +116,7 @@ async function run() {
     try {
       mkdirSync(live, { recursive: true, mode: 0o700 }); mkdirSync(job.runDir, { recursive: true, mode: 0o700 }); mkdirSync(job.cwd, { recursive: true })
       rmSync(join(job.runDir, 'home'), { recursive: true, force: true })   // a start that did not end: nothing is written through its links
-      for (const f of job.files) {
-        const to = join(job.runDir, f); mkdirSync(dirname(to), { recursive: true })
-        await pipeline(Readable.fromWeb((await ask(`jobs/${id}/file?path=${encodeURIComponent(f)}`)).body as never), createWriteStream(to, { mode: job.runnable?.includes(f) ? 0o700 : 0o600 }))
-      }
+      for (const f of job.files) await fetchTo(id, f, join(job.runDir, f), job.runnable?.includes(f))
       let head: string | undefined
       if (job.code) head = await checkout(id, job.code, live)
       if (job.input) writeFileSync(join(live, 'first'), await (await ask(`jobs/${id}/in/1`)).text(), { mode: 0o600 })
@@ -191,8 +192,10 @@ async function run() {
   async function sync(h: Held, s: JobState) {
     const { job, live } = h, id = job.id
     if (s.stop && !h.stopped) { h.stopped = true; h.running?.stop() }
+    // before the message that names them; one cut in the middle comes again
+    for (const f of h.end ? [] : s.files ?? []) { const to = join(job.runDir, f); if (!existsSync(to)) { await fetchTo(id, f, `${to}.part`); renameSync(`${to}.part`, to) } }
     while (job.input && !h.end && fed(live).length < s.inputs) feed(live, await (await ask(`jobs/${id}/in/${fed(live).length + 1}`)).text())
-    if (!h.end && s.news !== h.news) {   // Codex's changed text (the hook in server/engines.ts takes it)
+    if (!h.end && s.news !== h.news) {   // what is new for Codex (the hook in server/engines.ts takes it)
       h.news = s.news
       const f = join(job.runDir, 'news')
       if (s.news) keep(f, s.news); else rmSync(f, { force: true })

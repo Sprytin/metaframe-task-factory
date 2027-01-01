@@ -289,6 +289,37 @@ test('the places of a cycle: its agents\' pools and subscriptions, each once; a 
 
 // what one broken task, cycle or pool may do to the rest
 const fail = (id: string) => until(() => task(id).state === 'failed', `${id} failed, now ${task(id).state}`)
+// deleted from any tab: the server moves the agents, and what waited goes on by itself
+test('a deleted pool: its agents go on with its first subscription for their engine, or wait when it has none', async () => {
+  const on = () => app.store.get('agents', 'dev')!.subscriptionId, del = (table: string, id: string) => req('POST', '/api/ops', { client: 'c1', ops: [{ table, op: 'delete', id }] })
+  const again = async (members: string[]) => { await put('pools', { id: 'pool', orgId: 'o1', name: 'Основной', members, strategy: 'most-left', slots: 1, createdAt: 0 }); await patch('agents', 'dev', { subscriptionId: 'pool' }) }
+  const plan = (id: string, provider = 'anthropic', more = {}) => app.store.put('subscriptions', { id, orgId: 'o1', name: id, provider, kind: 'plan', models: [], configDir: `/acct/${id}`, createdAt: 2, ...more }, 'o1', 'test')
+  try {
+    plan('gpt', 'openai'); plan('out', 'anthropic', { status: 'expired' })
+    // one
+    await again(['gpt', 's1']); await add('a'); await works('a'); await add('b'); await says('b', 'slots', 1, 1, 1)
+    await del('pools', 'pool'); await works('a', 'b'); assert.equal(on(), 's1')
+    // several: in the pool's order, a signed-out one after those that can work
+    await again(['out', 's2', 's1']); await del('pools', 'pool'); assert.equal(on(), 's2')
+    // none, and several elsewhere: nobody chooses for the person
+    await again(['gpt']); await del('pools', 'pool'); assert.equal(on(), 'pool')
+    // a subscription: out of its pools, and its own agents go on only with the one that is left
+    await again(['s1', 's2']); await del('subscriptions', 's1'); assert.deepEqual(app.store.get('pools', 'pool')!.members, ['s2']); assert.equal(on(), 'pool')
+    plan('s1'); await patch('agents', 'dev', { subscriptionId: 's1' }); await del('subscriptions', 's1'); assert.equal(on(), 's2')
+  } finally { await patch('agents', 'dev', { subscriptionId: 'pool' }); for (const id of ['gpt', 'out']) app.store.delete('subscriptions', id, 'test'); plan('s1', 'anthropic', { createdAt: 1 }) }
+})
+
+test('an agent still on a pool deleted long ago works on the only subscription that fits; with two its task says to choose', async () => {
+  const server = process.env.SDLC_SERVER_LOGIN; delete process.env.SDLC_SERVER_LOGIN   // with it an agent on nothing has the server's own sign-in
+  try {
+    app.store.delete('pools', 'pool', 'test')
+    await add('a'); await until(() => task('a').agentRun?.wait?.reason === 'unset', 'two fit'); assert.equal(task('a').agentRun.wait.agent, 'dev')
+    const s1 = app.store.get('subscriptions', 's1')!; app.store.delete('subscriptions', 's1', 'test')
+    await works('a'); assert.equal((app.store.find('runs', 'taskId', 'a', 'o1')[0] as any).subscriptionId, 's2')
+    app.store.put('subscriptions', s1, 'o1', 'test')
+  } finally { if (server !== undefined) process.env.SDLC_SERVER_LOGIN = server }
+})
+
 test('a malformed pool fails the task that needs it; the server and the others in the queue go on', async () => {
   app.store.put('pools', { id: 'pool', orgId: 'o1', name: 'Без списка' }, 'o1', 'test')
   await add('bad'); await add('good', 'work', { flowId: 'f-solo' })

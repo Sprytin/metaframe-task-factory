@@ -11,10 +11,25 @@ export const PRIORITY_RANK: Record<string, number> = { urgent: 0, high: 1, norma
 export const slotsOf = (x: { slots?: number }) => Math.max(1, x.slots ?? DEFAULT_SLOTS)
 
 type Account = { id: string; provider: string }
+/** An account gives work only to its own engine. */
+const fits = (a: { engine?: string }, s: Account) => s.provider === (engineProvider(a.engine ?? 'claude-code') ?? 'anthropic')
+/**
+ * Where an agent goes on when the pool or the subscription it names is gone: the first of `from` (the pool's members, in
+ * their order) for its engine, else the organization's only one. One that can work now goes before one that cannot.
+ */
+export function nextAccount<S extends Account>(a: { engine?: string }, subs: S[], ready: (s: S) => boolean, from: string[] = []): S | undefined {
+  const able = (l: S[]) => { const its = l.filter(s => fits(a, s)), now = its.filter(ready); return now.length ? now : its }
+  const all = able(subs)
+  return able(from.flatMap(id => subs.find(s => s.id === id) ?? []))[0] ?? (all.length === 1 ? all[0] : undefined)
+}
+/** What deleting it does to the agents that name it: the subscriptions they move to, and who is left with none. */
+export function partAgents<A extends { engine?: string }, S extends Account>(agents: A[], subs: S[], ready: (s: S) => boolean, from: string[] = []): { to: S[]; left: A[] } {
+  const next = agents.map(a => nextAccount(a, subs, ready, from))
+  return { to: [...new Set(next.flatMap(s => s ?? []))], left: agents.filter((_, i) => !next[i]) }
+}
 /** The agents that work on a subscription, chosen directly or through a pool of theirs; `left` are those with no other of `ready` to go on with. */
 export function agentsOn<A extends { subscriptionId?: string; engine?: string }>(sub: Account, agents: A[], pools: Array<{ id: string; members: string[] }>, ready: Account[]): { all: A[]; left: A[] } {
   const poolOf = (a: A) => pools.find(p => p.id === a.subscriptionId)
-  const fits = (a: A, s: Account) => s.provider === (engineProvider(a.engine ?? 'claude-code') ?? 'anthropic')   // a pool gives an agent only its engine's accounts
   const all = agents.filter(a => a.subscriptionId === sub.id || poolOf(a)?.members.includes(sub.id) && fits(a, sub))
   return { all, left: all.filter(a => !ready.some(s => s.id !== sub.id && poolOf(a)?.members.includes(s.id) && fits(a, s))) }
 }

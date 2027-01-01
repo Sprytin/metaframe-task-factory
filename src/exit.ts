@@ -4,7 +4,7 @@
  * rendering as it is; nothing is held in state, and the copy takes no clicks.
  * A sheet replaced by another (the next task) or torn off into a window just goes, so two never pass each other.
  */
-const ANIM = '.anim-sheet, .anim-pop'
+const SHEET = '.anim-sheet, .anim-side', ANIM = `${SHEET}, .anim-pop`
 const SHEET_MS = 280, POP_MS = 150
 
 function exitKind(n: Element): 'sheet' | 'pop' | null {
@@ -13,7 +13,7 @@ function exitKind(n: Element): 'sheet' | 'pop' | null {
   // only what floats over the page: an in-flow copy would push the layout around while it fades
   const floats = /\b(fixed|absolute|popover|sheet)\b/.test(n.className) || (own !== n && /\bfixed\b/.test(n.className))
   if (!floats) return null
-  return own.matches('.anim-sheet') ? 'sheet' : 'pop'
+  return own.matches(SHEET) ? 'sheet' : 'pop'
 }
 
 export function startExitMotion() {

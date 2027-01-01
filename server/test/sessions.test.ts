@@ -485,7 +485,7 @@ test('«Отправить сейчас»: a message the run has not read ends i
     await until(() => task()?.costUsd > 0 && task().state === 'running' || undefined)
     await put('tasks', { ...task(), comments: [{ id: 'sn1', by: me, at: Date.now(), text: 'и мобильную тоже' }] })
     const later = () => receiptsOf(task().comments, { task: task(), runs: runsOf('w9'), agents: ['planned'], now: Date.now() + 10_000 }).get('sn1')
-    assert.deepEqual(later(), [{ phase: 'later' }])
+    assert.deepEqual(later(), [{ phase: 'soon' }])
     process.env.FAKE_SLEEP = '50'
     assert.equal((await req('POST', '/api/tasks/w9/now')).status, 200)
     await until(() => task().stepId === 'end' || undefined)
@@ -1154,6 +1154,27 @@ test('a description changed while the agent works reaches it at the next command
   } finally { delete process.env.FAKE_SLEEP; delete process.env.FAKE_CODEX_HOOKS }
 })
 
+test('what a person writes while the agent works reaches it at the next command, with a changed text in one message; each comes once', async () => {
+  Object.assign(process.env, { FAKE_SLEEP: '2200', FAKE_CODEX_HOOKS: '1600' })
+  try {
+    for (const [id, key, agent] of [['cw', 430, 'dev'], ['cx', 431, 'codn']] as const) {
+      const from = callsFrom().length, say = (c: string, text: string, more = {}) => set(id, { ...more, comments: [...t2(id).comments ?? [], { id: `${id}-${c}`, by: me, at: Date.now(), text }] })
+      await put('tasks', { id, ...coldFlow(agent), key, title: 'Цвет', description: 'Синий', stepId: 'a', state: 'queued', priority: 'normal', createdAt: 1 })
+      await until(() => runsOf(id)[0]?.turns.length || undefined); await new Promise(r => setTimeout(r, 300))
+      await say('1', 'ок', { description: 'Красный' }); await new Promise(r => setTimeout(r, 600))
+      await say('2', 'ок'); await new Promise(r => setTimeout(r, 600)); await say('3', 'ок')
+      await atPerson(id)
+      const told = toldAtWork(id).join('\n'), [r, ...more] = runsOf(id)
+      assert.equal(more.length, 0, 'no second run'); assert.deepEqual([r.status, r.entries.length], ['ok', 1])
+      assert.equal(told.split(': ок').length - 1, 3, id); assert.equal(told.split('Красный').length - 1, 1, id)
+      assert.match(told, /Новый текст целиком:[\s\S]*Красный\n\n---\n\nПока ты работаешь, в обсуждении написали:\n\n(?:[^\n]*\(человек\): ок\n\n)+---\n\nУчти это/)
+      assert.deepEqual(r.entries[0].took, ['1', '2', '3'].map(c => `${id}-${c}`)); assert.equal(Object.keys(r.entries[0].read).length, 3)
+      await set(id, { stepId: 'b', state: 'queued' }); await ended(id)
+      assert.deepEqual(runsOf(id).at(-1).entries[0].took ?? [], [], id); if (agent === 'dev') assert.doesNotMatch(callsFrom(from)[1].prompt, /: ок/)
+    }
+  } finally { delete process.env.FAKE_SLEEP; delete process.env.FAKE_CODEX_HOOKS }
+})
+
 test('a description still being typed as the agent gives its answer: it goes on with it, and what comes later is told at the next step', async () => {
   Object.assign(process.env, { FAKE_SLEEP: '900', FAKE_CODEX_HOOKS: '500' })
   try {
@@ -1396,6 +1417,30 @@ test('a person\'s step with no arrows, «Human»: a question and a task given to
   try { await add('ask3', 97, 'work'); await until(() => t('ask3').state === 'waiting' || undefined) } finally { delete process.env.FAKE_SAY }
   assert.deepEqual([t('ask3').stepId, t('ask3').back], ['work', undefined], 'no such step: the question waits on its own')
   await answer('ask3'); await until(() => t('ask3').stepId === 'done' || undefined)
+})
+
+test('a question stands through talk in the thread: a remark made before it, then the answer, and the work starts; an answer that comes while the agent talks starts it too', async () => {
+  await put('flows', { id: 'talk', projectId: 'p1', name: 'Разговор', color: '#000', updatedAt: 0, nodes: [node('in', 'trigger', 'Входящие'), node('mine', 'human', 'Human'), node('work', 'step', 'В работе', { agent: 'dev' }), node('done', 'end', 'Завершено')], edges: edges(['in', 'work'], ['work', 'done']) })
+  const say = (id: string, c: Record<string, unknown>) => set(id, { comments: [...(t2(id).comments ?? []), { by: me, at: Date.now(), ...c }] })
+  const asks = JSON.stringify({ 'APP-3131': 'Делать?\n\n[[жду ответа]]', 'APP-3132': 'Делать?\n\n[[жду ответа]]', 'Тебя спросили:': 'Понял', 'ответили на твой вопрос': 'Сделал' })
+  process.env.FAKE_SAY = asks; process.env.FAKE_SLEEP = '600'
+  try {
+    for (const [id, key] of [['tk1', 3131], ['tk2', 3132]] as const) {
+      await give(id, key, 'work', { flowId: 'talk' }); await until(() => t2(id).agentRun?.status === 'running' || undefined)
+      await say(id, { id: `${id}-a`, to: 'dev', text: 'уточню: метрики' })
+      const talks = () => t2(id).agentRun?.call && t2(id).agentRun.status === 'running' || undefined
+      await until(talks)
+      if (id === 'tk1') {
+        await until(() => !t2(id).agentRun || undefined)
+        assert.deepEqual([t2(id).stepId, t2(id).state, t2(id).back], ['mine', 'waiting', { step: 'work', asks: true }], 'the remark is no answer')
+      }
+      await say(id, { id: `${id}-b`, to: 'dev', text: 'да' })
+      await until(() => t2(id).stepId === 'done' || undefined)
+      const run = runsOf(id)[0]
+      assert.deepEqual([runsOf(id).length, run.stepId, run.waiting, run.askedAt], [1, 'work', undefined, undefined])
+      assert.equal(t2(id).comments.at(-1).text, 'Сделал'); assert.equal(t2(id).calls, undefined)
+    }
+  } finally { delete process.env.FAKE_SAY; delete process.env.FAKE_SLEEP }
 })
 
 test('«На мне» comes into «Разработка» once and moves no task; the service cycle goes without', () => {

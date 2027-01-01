@@ -33,3 +33,23 @@ test('what moves without end moves in steps', () => {
 test('the light round a working card is only turned, never redrawn', () => {
   assert.match(css, /@keyframes run-edge\s*\{\s*(to|100%)\s*\{\s*rotate:\s*360deg;?\s*\}\s*\}/)
 })
+
+// A blur under a moving panel is drawn anew at every frame: on a MacBook the task sheet came at 20-30 frames a second.
+test('what slides or pops open blurs nothing until it stands', () => {
+  const css = readFileSync(new URL('../../src/index.css', import.meta.url), 'utf8')
+  for (const [rule, motion] of [['.anim-sheet', 'sheet-in'], ['.anim-side.over', 'side-in'], [':is(.popover, .scrim > *).anim-pop', 'pop-in']]) {
+    const own = css.split('\n').find(l => l.startsWith(`${rule} {`)) ?? ''
+    const ms = new RegExp(`${motion} (\\d+)ms`).exec(own)?.[1]
+    assert.ok(ms && new RegExp(`frost \\d+ms ease-out ${ms}ms backwards`).test(own), `${rule}: ${own}`)
+  }
+  assert.match(css, /@keyframes frost \{ 0%, 1% \{ backdrop-filter: none;/)
+  assert.match(css, /\.exiting, \.exiting \* \{[^}]*backdrop-filter: none !important/)
+})
+
+// The reviewer's catch: a light dialog came nearly white and turned grey, the rule for all light glass outweighing its own.
+test('a light dialog moves in its own colour, and no light runs under its blur', () => {
+  const css = readFileSync(new URL('../../src/index.css', import.meta.url), 'utf8')
+  const light = css.split('\n').filter(l => l.startsWith('html[data-theme="light"]') && l.includes('--still'))
+  assert.equal(light.filter(l => l.includes('.scrim > *')).length, 1, light.join('\n'))
+  assert.match(css, /html:has\(\.scrim\)[^{]*\.run-light[^{]*::after \{ animation-play-state: paused/)
+})

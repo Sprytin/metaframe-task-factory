@@ -251,5 +251,7 @@
   "events.old.no_available_account": "No available account in the pool “{poolName}”: limits are used up or no key is set, the task waits",
   "events.old.part_of_the_step": "“{name}” is now part of the step “{dataTitle}”",
   "events.old.project_remembered": "The project remembered the repository: {repo}",
-  "events.old.worked": "work {time}"
+  "events.old.worked": "work {time}",
+  "events.pm_tools.repairs": "repairs {key}",
+  "events.pm_tools.repairs_nothing": "repairs nothing"
 }

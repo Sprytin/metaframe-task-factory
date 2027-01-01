@@ -5,7 +5,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createApp } from '../app.ts'
-import { outlive } from '../outlive.ts'
+import { outlive, Waits } from '../outlive.ts'
 import { Store } from '../store.ts'
 import { freePort } from './port.ts'
 
@@ -93,6 +93,17 @@ test('an agent that waits for something of its own in the background is at work:
   } finally { delete process.env.FAKE_BACKGROUND; delete process.env.SDLC_IDLE_MS }
 })
 
+test('a wakeup the agent called off holds its run no longer', () => {
+  const waits = new Waits()
+  const wakeup = (id: string, input: object) => waits.line({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'ScheduleWakeup', input }] } })
+  wakeup('a', { delaySeconds: 1800 })
+  waits.line({ type: 'result' })
+  assert.equal(waits.waiting, true)
+  wakeup('b', { stop: true })
+  waits.line({ type: 'result' })
+  assert.equal(waits.waiting, false)
+})
+
 test('what the monitor of a subagent said is in the audit too, with nothing in the background of the session itself', async () => {
   process.env.FAKE_TOLD = 'груша'
   try {
@@ -169,6 +180,23 @@ test('a changed description reaches an agent at work on both sides of a restart'
   } finally { delete process.env.FAKE_CODEX_HOOKS }
   for (const [id, text] of [['nc', /После перезапуска/], ['nx', /До перезапуска/]] as const) {
     const g = await given(id); assert.equal(g.length, 1, id); assert.match(g[0], text); assert.equal((await runs(id)).length, 1)
+  }
+})
+
+test('a person\'s message reaches an agent at work on both sides of a restart, once', async () => {
+  Object.assign(process.env, { FAKE_SLEEP: '4000', FAKE_CODEX_HOOKS: '2500' })
+  const say = async (id: string, text: string) => req('POST', '/api/ops', { client: 't', ops: [{ table: 'tasks', op: 'patch', id, changes: { comments: [...(await task(id)).comments ?? [], { id: `${id}-${text}`, by: 'Вы', at: Date.now(), text }] } }] })
+  const given = async (id: string) => (await runs(id))[0].turns.flatMap((t: any) => t.input).filter((b: any) => b.kind === 'user').map((b: any) => b.body).slice(1)
+  try {
+    await add('mc'); await add('mx', 'fc'); await atWork('mc'); await say('mc', 'раньше'); await say('mx', 'раньше')
+    await until(() => live().some(d => existsSync(join(d, 'in.2'))), 'on its way to Claude'); await until(async () => (await given('mx')).length, 'Codex has read it')
+    await down(); await up(); await say('mc', 'позже')
+    for (const id of ['mc', 'mx']) await until(async () => (await task(id)).stepId === 'end', `${id} done`)
+  } finally { delete process.env.FAKE_CODEX_HOOKS }
+  for (const [id, texts] of [['mc', ['раньше', 'позже']], ['mx', ['раньше']]] as const) {
+    const g = (await given(id)).join('\n'), rs = await runs(id)
+    for (const x of texts) assert.equal(g.split(`: ${x}`).length, 2, `${id} ${x}`)
+    assert.deepEqual([rs.length, rs[0].entries.length, rs[0].entries[0].took], [1, 1, texts.map(x => `${id}-${x}`)])
   }
 })
 

@@ -297,7 +297,7 @@ export function Board({ flow, layout: tab, onNewTask }: { flow: Flow; layout: 'b
             </div>
           ) : layout === 'tablo' ? (
             <Tablo columns={columns} items={items} made={made} marksOf={marksOf} flow={flow} people={people} openId={openId} over={over?.split(':').pop()} heads={heads} headOf={headOf} look={columnLook}
-              stepName={stepName} sorted={sorted} grab={(id, line) => grab(id, '.task-row', line)} onOpen={openCard} onNewTask={onNewTask} />
+              stepName={stepName} grab={(id, line) => grab(id, '.task-row', line)} onOpen={openCard} onNewTask={onNewTask} />
           ) : (
             <TaskList steps={steps} people={people} all={all} items={items} columns={columns} sorted={sorted} project={project} openId={openId} setOpenId={setOpenId}
               group={listGroup} folded={folded} fold={fold} onNewTask={onNewTask} sub={sub} stepName={stepName} grab={id => grab(id, '.task-row')} justDropped={justDropped} />

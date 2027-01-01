@@ -239,7 +239,8 @@ What an agent runs on is real, not a mock.
   (`parallel`, on its board). The rest wait in the queue, the task closest to the end of its cycle first, unless the cycle is set
   by hand (“Manually” over its board; `src/queue.ts`). With no usable account the task waits with a note in its log and starts when
   a limit refills (checked every minute) or an account is added. An
-  agent with no subscription waits, unless `SDLC_SERVER_LOGIN=1`. The chosen account is on the run (`subscriptionId`), shown as “Account” in the task's audit, and in the runner log (`sub=`).
+  agent with no subscription waits, unless `SDLC_SERVER_LOGIN=1`. When its pool or subscription is deleted, the server moves it to the
+  pool's first account for its engine, else to the organization's only one that fits (`nextAccount`, `src/queue.ts`); with neither it waits. The chosen account is on the run (`subscriptionId`), shown as “Account” in the task's audit, and in the runner log (`sub=`).
 
 ## Runtimes: agents on other machines
 

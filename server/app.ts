@@ -37,6 +37,7 @@ import { Files } from './files.ts'
 import { Usage } from './usage.ts'
 import { probe, type Connector } from './connectors.ts'
 import { Cloud } from './cloud.ts'
+import { nextAccount } from '../src/queue.ts'
 import { accountKeyOf, agentsToPools, chooseWay, onGoogle, pageLogin, providerOf, configDirOf, engineOf, moveLogin, NO_READING, planStatus, settleLogins, type Pool, type Sub, type AccountStatus } from './accounts.ts'
 import { connected, dropSeeded, give, giveFirst, refit } from './first-sub.ts'
 import { Logins } from './login.ts'
@@ -346,6 +347,15 @@ export function createApp(opts: AppOptions) {
           for (const t of ['tasks', 'flows'] as const) for (const d of store.find(t, 'projectId', op.id, curOrg)) store.delete(t, d.id, client)
         }
         store.delete(table, op.id, client)
+        // its agents go on with what is left (`nextAccount`); who has nothing keeps the name of what is gone, and takes the first account that fits once there is one
+        if (table === 'pools' || table === 'subscriptions') {
+          const subs = store.list('subscriptions', [curOrg!]) as Sub[]
+          if (table === 'subscriptions') for (const p of store.list('pools', [curOrg!]) as Pool[]) if (p.members?.includes(op.id)) store.patch('pools', p.id, { members: p.members.filter(m => m !== op.id) }, 'server')
+          for (const a of store.find('agents', 'subscriptionId', op.id, curOrg) as Array<Doc & { engine?: string }>) {
+            const to = nextAccount(a, subs, s => runner.ready(s), (existing as Partial<Pool>).members)
+            if (to) store.patch('agents', a.id, { subscriptionId: to.id }, 'server')
+          }
+        }
         type Step = { data?: Record<string, unknown> }
         // its steps are left as «Без агента» leaves them; a namesake keeps them, since steps know an agent by name
         if (table === 'agents' && !store.find('agents', 'name', existing.name as string, curOrg).length) for (const f of store.list('flows', [curOrg!]) as Array<Doc & { nodes?: Step[] }>) {

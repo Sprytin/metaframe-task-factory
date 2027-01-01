@@ -260,7 +260,7 @@
   "server.pm_tools.delete_the_agent": "Delete the agent {xName}{usedLength, select, true {; steps left without an assignee: {used}} other {}}",
   "server.pm_tools.delete_the_cycle": "Delete the cycle “{fName}”{n, select, true { and {n2, plural, one {# task} other {# tasks}} in it} other {}}{ofProject}",
   "server.pm_tools.delete_the_from_the_cycle": "Delete the {kind, select, true {input} other {step}} “{dataTitle}” from the cycle “{fName}”{ofProject}",
-  "server.pm_tools.delete_the_pool": "Delete the pool “{pName}”{usedLength, select, true {; left without it: {used}} other {}}",
+  "server.pm_tools.delete_the_pool": "Delete the pool “{pName}”{usedLength, select, true {; left without a subscription: {used}} other {}}",
   "server.pm_tools.delete_the_project": "Delete the project “{pName}”: {cycles, plural, one {# cycle} other {# cycles}}, {n}",
   "server.pm_tools.delete_the_secret": "Delete the secret {sName}",
   "server.pm_tools.delete_the_skill": "Delete the skill {sName}{usedLength, select, true {; used by {used}} other {}}",

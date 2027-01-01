@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Agent } from './db'
 import { CACHE_HINT, runTotals, STATUS } from './AgentTrace'
+import { countReturns, metrics, periods } from './metrics'
 import { reviewStats } from './reviews'
 import { isFailure, outcome } from './sessions'
 import { Segmented, itemCard } from './ui'
@@ -29,6 +30,8 @@ function useStats(agent: Agent, period: Period) {
     const mine = (runs ?? []).filter(r => r.agent === agent.name && r.startedAt >= from)
     const finished = mine.filter(r => r.status !== 'running')
     const { checked, byRun, returned } = reviewStats(runs ?? [], tasks, agent.name, from, flows)
+    const own = new Set((runs ?? []).filter(r => r.agent === agent.name && !r.call).map(r => r.taskId)), back = countReturns(runs ?? [])
+    const [done, before] = periods(now, days).map(([a, b]) => metrics(tasks, back, a, b, { agent: agent.name, tasks: own }))
     const daily = Array.from({ length: days }, () => ({ done: 0, back: 0 }))
     for (const { at, back } of checked.values()) {
       const day = Math.max(0, Math.min(days - 1, Math.floor((now - at) / DAY)))
@@ -44,12 +47,6 @@ function useStats(agent: Agent, period: Period) {
     const tokens = totals.reduce((a, t) => a + t.tokens, 0)
     const inTok = turns.reduce((a, t) => a + t.inTok, 0), cachedTok = turns.reduce((a, t) => a + t.cached, 0), outTok = turns.reduce((a, t) => a + t.outTok, 0)
     const mins = finished.filter(r => r.endedAt).map(r => (r.endedAt! - r.startedAt) / 60_000)
-    const reasonMap = new Map<string, number>()
-    for (const d of checked.values()) if (d.back) {
-      const reason = d.reason ?? tr('ui.agent_stats.no_comment')
-      reasonMap.set(reason, (reasonMap.get(reason) ?? 0) + 1)
-    }
-    const reasons = [...reasonMap].map(([t, n]) => ({ t, n })).sort((a, b) => b.n - a.n)
     const toolMap = new Map<string, { n: number; err: number }>()
     for (const t of turns) {
       for (const b of t.output) if (b.kind === 'call') toolMap.set(b.tool, { n: (toolMap.get(b.tool)?.n ?? 0) + 1, err: toolMap.get(b.tool)?.err ?? 0 })
@@ -69,12 +66,12 @@ function useStats(agent: Agent, period: Period) {
     return {
       daily, runs: mine.length, closed, returned, failed, usd, priceUnknown: totals.some(t => t.priceUnknown), week, tokens, trend,
       cache: inTok ? cachedTok / inTok : 0, hasIn: inTok > 0, outShare: inTok + outTok ? outTok / (inTok + outTok) : 0,
-      checked: checked.size,
+      checked: checked.size, done, before,
       first: checked.size ? Math.round((checked.size - returned) / checked.size * 100) : null,
       median: Math.round(pct(mins, 0.5)), longest: mins.length > 1 ? Math.round(Math.max(...mins)) : null,
       perTask: closed ? usd / closed : 0, tokPerTask: closed ? tokens / closed : 0,
       turnsAvg: mine.length ? turns.length / mine.length : 0,
-      reasons, tools, steps: [...stepMap].map(([label, n]) => ({ label, n })).sort((a, b) => b.n - a.n), recent,
+      tools, steps: [...stepMap].map(([label, n]) => ({ label, n })).sort((a, b) => b.n - a.n), recent,
     }
   }, [runs, tasks, projects, flows, agent.name, period])
 }
@@ -149,6 +146,7 @@ export function AgentStats({ agent }: { agent: Agent }) {
   const [period, setPeriod] = useState<Period>('30')
   const s = useStats(agent, period)
   const picker = <div className="ml-auto w-[240px]"><Segmented size="sm" value={period} onChange={setPeriod} options={[['7', tr('ui.agent_stats.7_days')], ['30', tr('ui.agent_stats.30_days')], ['90', tr('ui.agent_stats.90_days')]]} /></div>
+  const was = (n: number | null) => n === null ? undefined : tr('ui.metrics.was', { was: `${n}%` })
   if (!s.runs && !s.checked) return (
     <div className="space-y-4">
       <div className="flex">{picker}</div>
@@ -162,19 +160,21 @@ export function AgentStats({ agent }: { agent: Agent }) {
         {picker}
       </div>
 
-      <div className="grid grid-cols-3 gap-px overflow-hidden rounded-xl bg-white/[0.08] ring-[0.5px] ring-white/[0.08]">
+      <div className="grid grid-cols-2 gap-px sm:grid-cols-4 overflow-hidden rounded-xl bg-white/[0.08] ring-[0.5px] ring-white/[0.08]">
         <Kpi label={tr('ui.agent_stats.passed_on')} value={String(s.closed)} sub={tr('ui.agent_stats.a_day', { closed: (s.closed / +period).toFixed(1) })} />
         <Kpi label={tr('ui.agent_stats.accepted_first_time')} value={s.first === null ? '—' : `${s.first}%`} sub={s.checked ? tr('ui.agent_stats.of_returned', { checked: s.checked - s.returned, checked2: s.checked, returned: s.returned }) : tr('ui.agent_stats.no_checked_tasks')} tone={s.first === null ? undefined : s.first >= 80 ? 'text-emerald-300' : s.first >= 65 ? 'text-zinc-50' : 'text-amber-300'} />
         <Kpi label={tr('ui.agent_stats.time_per_run')} value={fmtMin(s.median)} sub={s.longest === null ? tr('ui.agent_stats.from_one_run') : tr('ui.agent_stats.longest', { longest: fmtMin(s.longest) })} />
         <Kpi label={tr('ui.agent_stats.spent')} value={fmtPrice(s.usd, s.priceUnknown)} sub={[fmtWeek(s.week), !s.priceUnknown && s.closed > 0 && tr('ui.agent_stats.per_task', { perTask: fmtPrice(s.perTask) })].filter(Boolean).join(' · ')} tone="text-emerald-300" />
         <Kpi label={tr('ui.agent_stats.runs')} value={String(s.runs)} sub={tr('ui.agent_stats.failures', { failed: s.failed })} tone={s.failed ? 'text-amber-300' : undefined} />
         <Kpi label={tr('ui.agent_stats.turns_per_run')} value={s.turnsAvg.toFixed(1)} sub={tr('ui.agent_stats.on_average')} />
+        <Kpi label={tr('ui.metrics.asked')} value={s.done.askedShare === null ? '—' : `${s.done.askedShare}%`} sub={s.done.askedShare === null ? tr('ui.metrics.no_data') : was(s.before.askedShare)} />
+        <Kpi label={tr('ui.metrics.broken')} value={s.done.brokenShare === null ? '—' : `${s.done.brokenShare}%`} sub={s.done.brokenShare === null ? tr('ui.metrics.no_data') : was(s.before.brokenShare)} tone={s.done.brokenShare ? 'text-amber-300' : undefined} />
       </div>
 
       <Card title={tr('ui.agent_stats.checked_tasks_by_day')}><Chart daily={s.daily} /></Card>
 
       <div className="grid grid-cols-2 gap-4">
-        <Card title={tr('ui.agent_stats.tokens')}>
+        <Card className="col-span-2" title={tr('ui.agent_stats.tokens')}>
           <div className="flex items-baseline gap-2"><span className="text-xl font-semibold tabular-nums text-zinc-50">{fmtTokens(s.tokens)}</span><span className="text-xs text-zinc-500">{fmtTokens(Math.round(s.tokPerTask))}{' '}{tr('ui.agent_stats.per_task_2')}</span></div>
           <div className="mt-3 flex h-2 overflow-hidden rounded-full">
             <span className="bg-sky-400" style={{ width: `${s.cache * 100 * (1 - s.outShare)}%` }} />
@@ -186,11 +186,6 @@ export function AgentStats({ agent }: { agent: Agent }) {
             <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-violet-500" />{tr('ui.agent_stats.new')}</span>
             <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-zinc-500" />{tr('ui.agent_stats.reply')}</span>
           </div>
-        </Card>
-        <Card title={tr('ui.agent_stats.why_not_the_first_time')}>
-          {s.reasons.length ? <div className="max-h-40 space-y-2 overflow-auto text-sm text-zinc-300">
-            {s.reasons.map(r => <div className="break-words" key={r.t}>{r.n > 1 && `${r.n} × `}{r.t}</div>)}
-          </div> : <div className="text-sm text-zinc-500">{s.checked ? tr('ui.agent_stats.never_returned') : tr('ui.agent_stats.no_checked_tasks')}</div>}
         </Card>
         <Card title={tr('ui.agent_stats.where_it_worked')}><Bars rows={s.steps} /></Card>
         <Card title={tr('ui.agent_context.tools')}>

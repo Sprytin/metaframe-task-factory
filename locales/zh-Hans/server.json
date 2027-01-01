@@ -260,7 +260,7 @@
   "server.pm_tools.delete_the_agent": "删除智能体 {xName}{usedLength, select, true {；以下步骤将没有负责人：{used}} other {}}",
   "server.pm_tools.delete_the_cycle": "删除流程“{fName}”{n, select, true {及其中 {n2, plural, other {# 个任务}}} other {}}{ofProject}",
   "server.pm_tools.delete_the_from_the_cycle": "从流程“{fName}”中删除{kind, select, true {入口} other {步骤}}“{dataTitle}”{ofProject}",
-  "server.pm_tools.delete_the_pool": "删除池“{pName}”{usedLength, select, true {；将失去它的有：{used}} other {}}",
+  "server.pm_tools.delete_the_pool": "删除池“{pName}”{usedLength, select, true {；将没有订阅的有：{used}} other {}}",
   "server.pm_tools.delete_the_project": "删除项目“{pName}”：{cycles, plural, other {# 个流程}}，{n}",
   "server.pm_tools.delete_the_secret": "删除机密 {sName}",
   "server.pm_tools.delete_the_skill": "删除技能 {sName}{usedLength, select, true {；正被 {used} 使用} other {}}",

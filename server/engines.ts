@@ -47,7 +47,7 @@ export interface EngineRun {
   sandbox?: SandboxSpec                 // run inside bubblewrap (server/sandbox.ts) when the host has it
   onLimits?: (l: Limits) => void        // the engine reported how much of the account's limits is left
   transcriptFrom?: number               // the size of the resumed session's transcript before this call
-  news?: () => Promise<News | undefined>   // the task's text, when it is not the one this session was told last
+  news?: (given: string[]) => Promise<News | undefined>   // the task's text and a person's messages this session has not been told; `given`: the marks of what is on its way to it
   heard?: (told: string) => boolean     // the engine has read it; false: that was known
   compacted?: () => void                // the session's context is a summary now: texts given before are not word for word in it
   compact?: boolean                     // no work: the session is only summed up, the prompt is its `/compact` command
@@ -88,9 +88,9 @@ export function skillPath(p: string): string | undefined {
   const n = normalize(p.replace(/\\/g, '/')).replace(/^\.\//, '')
   return n && !n.startsWith('/') && !n.endsWith('/') && !n.split('/').includes('..') && n !== '.' && n.split('/')[0] !== 'SKILL.md' ? n : undefined
 }
-/** The task's changed text for an agent at work; `told`: its mark (src/told.ts). */
+/** What is new in the task for an agent at work; `told`: its mark, the text's own (src/told.ts) and the messages it carries. */
 export interface News { text: string; told: string }
-/** A person types a text a letter at a time, each one saved: it is told once they have paused for this long. */
+/** A person types a text a letter at a time, each one saved, and writes several messages in a row: it is told once they have paused for this long. */
 const SETTLE = Number(process.env.SDLC_NEWS_MS ?? 3000)
 /** How long what it left in the background may live in silence before the agent is asked whether it is still needed. */
 const ASK = Number(process.env.SDLC_ASK_MS ?? 10 * 60_000)
@@ -545,19 +545,20 @@ function startClaude(run: EngineRun, live: Live, log: TurnLog, onUpdate: () => v
   const dir = env.CLAUDE_CONFIG_DIR, was = run.transcriptFrom ?? 0
   const waits = new Waits(), called = new Map<string, string>(), asked = new Set<string>(), named = new Set<string>()
   let over = false, settle: NodeJS.Timeout | undefined, nap: NodeJS.Timeout | undefined
-  /** The changed text goes to the engine, which takes it between two calls. At the end of its work (`last`) there is either one or the end. */
-  const tell = async (last = false, more = true) => {
-    const news = more ? await run.news?.().catch(() => undefined) : undefined
+  let telling = Promise.resolve()
+  /** What is new goes to the engine, which takes it between two calls. At the end of its work (`last`) there is either something or the end. One at a time, or two would give the same. */
+  const tell = (last = false, more = true) => telling = telling.catch(() => {}).then(async () => {
+    const given = fed(live.dir)
+    if (over || !given.at(-1)) return   // closed already, or begun by a server from before this one, with its whole message on the command line
+    const news = more ? await run.news?.(given.map(l => JSON.parse(l).told).filter(Boolean)).catch(() => undefined) : undefined
     if (over) return
-    const before = fed(live.dir).at(-1)
-    if (!before) return   // closed already, or begun by a server from before this one, with its whole message on the command line
-    if (news && JSON.parse(before).told !== news.told) feed(live.dir, claudeInput(news.text, [], news.told))
+    if (news) feed(live.dir, claudeInput(news.text, [], news.told))
     else if (last) feed(live.dir, '')
-  }
+  })
   const changed = () => { clearTimeout(settle); if (!over) settle = setTimeout(() => void tell().catch(() => { /* its folder is gone */ }), SETTLE) }
   const leave = () => { over = true; clearTimeout(settle); clearTimeout(nap) }
   /**
-   * Its turn is over and its input open: it waits for the text changed meanwhile, or for the end. While something of its own
+   * Its turn is over and its input open: it waits for what is new in the task, or for the end. While something of its own
    * lives in the background it is left to wait, the CLI wakes it itself. What has lived so for long may be forgotten (a dev
    * server), so the agent is asked about it, once.
    */
@@ -580,7 +581,7 @@ function startClaude(run: EngineRun, live: Live, log: TurnLog, onUpdate: () => v
     writeFileSync(mcpFile, JSON.stringify({ mcpServers: servers }), { mode: 0o600 })
     return { cmd: process.env.SDLC_CLAUDE_BIN || 'claude', args: claudeArgs(run, mcpFile), env, input: claudeInput(run.prompt, run.images) }
   }
-  const hide = hiding(run.secrets), events = tail(() => `${live.dir}/events`), untold: Told[] = []
+  const hide = hiding(run.secrets), events = tail(() => `${live.dir}/events`), untold: Told[] = [], read = new Set<number>()   // which of its messages it has said back: two may have the same words
   /** What its monitors said before this moment, so that a run read again has it in the same turn. */
   const heard = (by: number) => {
     untold.push(...events().map(l => JSON.parse(hide.line(l)) as Told))
@@ -622,10 +623,11 @@ function startClaude(run: EngineRun, live: Live, log: TurnLog, onUpdate: () => v
       const u = m.usage ?? {}
       log.reply(m.id, blocks, { input: u.input_tokens, cached: u.cache_read_input_tokens, written: u.cache_creation_input_tokens, output: u.output_tokens })
     } else if (d.type === 'user' && d.isReplay) {
-      // it has read a message: the first one, or a changed text
+      // it has read a message: the first one, or what was new in the task
       const text = [d.message?.content].flat()[0]?.text
-      const sent = fed(live.dir).slice(1).filter(Boolean).map(l => JSON.parse(l)).find(m => hide.text(m.message.content[0].text) === text)
-      if (!sent) return false
+      const all = fed(live.dir), i = all.findIndex((l, i) => i > 0 && !!l && !read.has(i) && hide.text(JSON.parse(l).message.content[0].text) === text)
+      if (i < 0) return false
+      const sent = JSON.parse(all[i]); read.add(i)
       log.told(text)
       if (sent.told) { run.heard?.(sent.told); changed() }
     } else if (d.type === 'user') {
@@ -775,16 +777,19 @@ function startCodex(run: EngineRun, live: Live, log: TurnLog, onUpdate: () => vo
   }
   let finalUsage: Record<string, number> | undefined, over = false
   const file = `${run.env.SDLC_RUN_DIR}/news`
+  const taken = () => { try { return readFileSync(`${file}.read`, 'utf8') } catch { return '' } }
   const changed = () => void (async () => {
-    const news = await run.news?.()
+    const before = taken(), news = await run.news?.(before ? [before.split('\n')[1]] : [])
     if (over) return
-    if (!news) { rmSync(file, { force: true }); return }
+    rmSync(file, { force: true })   // from here on the hook has nothing to take
+    if (taken() !== before) return changed()   // it took the last one meanwhile: what that one had is not new
+    if (!news) return
     writeFileSync(`${file}.new`, `${Math.ceil((Date.now() + SETTLE) / 1000)}\n${news.told}\n${JSON.stringify(news.text)}\n`, { mode: 0o600 }); renameSync(`${file}.new`, file)
   })().catch(() => { /* its folder is gone */ })
   /** The hook has handed the text over. */
   function heard() {
     try {
-      const [, told, text] = readFileSync(`${file}.read`, 'utf8').split('\n')
+      const [, told, text] = taken().split('\n')
       if (!run.heard?.(told)) return false
       log.told(JSON.parse(text)); changed()
       return true
@@ -795,7 +800,7 @@ function startCodex(run: EngineRun, live: Live, log: TurnLog, onUpdate: () => vo
     const item = d.item ?? {}
     // after a command's own line, before any other: so the text stands between the command and the reply to both
     const command = d.type === 'item.completed' && ['command_execution', 'mcp_tool_call', 'file_change', 'web_search', 'collab_tool_call'].includes(item.type)
-    if (command && !old) setImmediate(heard); else if (!old) heard()
+    if (command && !old) setImmediate(() => { if (heard()) onUpdate() }); else if (!old) heard()
     const lim = parseCodexRateLimits(d)
     if (lim && !old) run.onLimits?.(lim)
     if (d.type === 'thread.started') sessionId = d.thread_id

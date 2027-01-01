@@ -65,7 +65,7 @@ try {
   const carry = async (id: string, to: string, name?: string) => {
     const [x, y] = await grip(id), me = (await head(id).boundingBox())!, b = (await head(to).boundingBox())!
     // the carried edge, not the pointer, passes the middle of a neighbour: a wide column under the pointer at a narrow one is over the next one already
-    const end = id === to ? x : x + b.x + b.width / 2 - me.x - 6
+    const mid = b.x + b.width / 2, end = id === to ? x : x + (b.x < me.x ? mid - me.x - 6 : mid - me.x - me.width + 6)
     await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 12, y + 2, { steps: 2 }); if (name) { await page.mouse.move(b.x + b.width / 2 + 90, y + 6, { steps: 12 }); await shot(name) }
     await page.mouse.move(end, y + 6, { steps: 12 })
     await page.mouse.up()

@@ -15,17 +15,20 @@ import { PROVIDERS, db, hasSignIn, type Agent, type Pool, type Subscription } fr
 import { api } from './sync'
 import { useMe } from './me'
 import { onPlaces } from './places'
-import { agentsOn, slotsOf } from './queue'
+import { agentsOn, partAgents, slotsOf } from './queue'
+import { leftText, movedText } from './parting'
 
 const MIN = 60_000
 const ago = (t: number) => { const m = Math.floor((Date.now() - t) / MIN); return m < 1 ? tr('ui.subscriptions.just_now') : m < 60 ? tr('ui.subscriptions.min_ago', { m }) : m < 24 * 60 ? tr('ui.subscriptions.h_ago', { floor: Math.floor(m / 60) }) : tr('ui.subscriptions.d_ago', { floor: Math.floor(m / 1440) }) }
 
 /** What disconnecting does to the agents: who is left with nothing, by name, or where they all go on. */
-function partingText({ all, left }: { all: Agent[]; left: Agent[] }, pools: Pool[]) {
-  if (left.length) return tr('ui.subscriptions.left_without_a_subscription_will', { leftLength: !!(left.length === 1), left: left.map(a => a.name).join(', ') })
+function partingText(gone: Subscription, { all, left }: { all: Agent[]; left: Agent[] }, pools: Pool[], subs: Subscription[], can: (s: Subscription) => boolean) {
+  const own = partAgents(all.filter(a => a.subscriptionId === gone.id), subs.filter(s => s.id !== gone.id), can)   // the agents on it directly
+  const none = left.filter(a => a.subscriptionId !== gone.id || own.left.includes(a))
+  if (none.length) return leftText(none)
   if (!all.length) return tr('ui.subscriptions.no_agent_uses_it')
   const names = pools.filter(p => all.some(a => a.subscriptionId === p.id)).map(p => quoted(p.name))
-  return tr('ui.subscriptions.agents_will_go_on_with', { namesLength: !!(names.length === 1), names: names.join(', ') })
+  return [names.length ? tr('ui.subscriptions.agents_will_go_on_with', { namesLength: !!(names.length === 1), names: names.join(', ') }) : '', movedText(own.to)].filter(Boolean).join(' ')
 }
 
 type Status = { loggedIn: boolean; method?: string; account?: string; error?: string; checkedAt: number }
@@ -231,11 +234,10 @@ export function Subscriptions({ orgId }: { orgId: string }) {
       {opened && <SubSheet s={opened} st={status[opened.id]} state={stateOf(opened, status[opened.id], checking)} checking={checking}
         onRecheck={() => void check(true)} onLogin={() => own ? setAdding(true) : setLogin(opened)} onDisconnect={() => setDoomed(opened)} onClose={() => setOpen(null)} />}
       {doomed && <ConfirmDialog title={tr('ui.subscriptions.disconnect', { doomedName: doomed.name })} action={tr('ui.runtimes.disconnect')} onClose={() => setDoomed(null)}
-        text={partingText(usersOf(doomed), pools ?? [])}
+        text={partingText(doomed, usersOf(doomed), pools ?? [], subs ?? [], s => ready(s, secrets ?? []))}
         onConfirm={async () => {
           setOpen(null)
           await db.subscriptions.delete(doomed.id)
-          for (const p of await db.pools.where('orgId').equals(orgId).toArray()) if (p.members.includes(doomed.id)) await db.pools.update(p.id, { members: p.members.filter(m => m !== doomed.id) })
         }} />}
     </div>
   )

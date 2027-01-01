@@ -25,6 +25,7 @@ await new Promise<void>((ok, no) => { let s = ''; walk.stdout.on('data', d => { 
 const cache = join(homedir(), '.cache/ms-playwright'), v = readdirSync(cache).filter(d => d.startsWith('chromium_headless_shell-')).sort().at(-1)
 const browser = await chromium.launch({ executablePath: v && join(cache, v, 'chrome-headless-shell-linux64/chrome-headless-shell') })
 const page: Page = await browser.newPage({ locale: 'ru-RU', viewport: { width: 1440, height: 900 }, colorScheme: 'dark' })
+await page.addInitScript(() => localStorage.setItem('pmDock', 'hidden'))   // beside the manager the sidebar is a rail, without the project's row
 page.on('pageerror', e => { console.error('page:', e.message); process.exitCode = 1 }); page.setDefaultTimeout(10_000)
 const post = async (path: string, data: unknown) => { const r = await page.request.post(BASE + path, { data, headers: { 'x-sdlc': '1' } }); assert.ok(r.ok(), `${path} ${await r.text()}`); return r.json() }
 const put = (table: string, doc: { id: string } & Record<string, unknown>) => post('/api/ops', { client: 'e2e', ops: [{ table, op: 'put', id: doc.id, doc }] })
@@ -33,7 +34,7 @@ const task = async (id: string) => ((await (await page.request.get(`${BASE}/api/
 const until = async (what: string, ok: () => Promise<boolean>, ms = 12_000) => { const end = Date.now() + ms; while (!await ok()) { assert.ok(Date.now() < end, what); await new Promise(r => setTimeout(r, 200)) } }
 const shot = async (name: string) => { if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: join(shots, `${name}.png`) }) } }
 const column = (id: string) => page.locator(`[data-key="end:${id}"]`), card = (id: string, title: string) => column(id).locator('.task-row', { hasText: title })
-const open = async (id: string) => { const c = column(id); if (await c.getAttribute('title')) await c.click(); else await c.getByRole('button', { name: /^Ещё \d+$/ }).click() }   // «Табло» folds quiet tasks
+const open = async (id: string) => { const c = column(id); const more = c.getByRole('button', { name: /^Ещё \d+$/ }); if (await c.getAttribute('title')) await c.click(); else if (await more.count()) await more.click() }   // «Табло» folds quiet tasks
 const pane = page.locator('aside', { has: page.getByTitle('Удалить задачу') }), shut = () => pane.getByTitle(/^Закрыть/).click()
 const scroll = (x: number) => page.locator('.sub-bar-scroll').evaluate((el, x) => { el.scrollLeft = x }, x)
 const drag = async (id: string, title: string, to: string) => {
@@ -106,7 +107,7 @@ try {
   // out of «Human»: dropped on its own step it is the agents' again, dropped on work it starts
   await drag('mine', 'Договориться', 'in'); await card('in', 'Договориться').waitFor(); await until('not mine', async () => !(await task('t4')).assignee); await counts('f1', 0)
   // a step nobody works keeps it too: taking it off me is no «Запустить»
-  await add('t5', 5, 'Выбрать шрифт', 'todo'); await open('todo'); await drag('todo', 'Выбрать шрифт', 'mine'); await card('mine', 'Выбрать шрифт').getByTitle('С шага «К работе»').waitFor()
+  await add('t5', 5, 'Выбрать шрифт', 'todo'); await card('todo', 'Выбрать шрифт').waitFor(); await drag('todo', 'Выбрать шрифт', 'mine'); await card('mine', 'Выбрать шрифт').getByTitle('С шага «К работе»').waitFor()
   await drag('mine', 'Выбрать шрифт', 'todo'); await until('not mine', async () => !(await task('t5')).assignee); await page.waitForTimeout(1500)
   assert.deepEqual([(await task('t5')).stepId, (await task('t5')).state, (await task('t5')).comments], ['todo', 'queued', undefined], 'it stands in «К работе», no agent took it')
   // a new task made on the step is mine at once
